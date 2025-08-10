@@ -1,0 +1,32 @@
+@import "tailwindcss";
+/* Reset some browser defaults */
+
+/* Ensure html and body take full height */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background-color: white; /* Prevent black background */
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Make sure root container takes full height */
+#root {
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color: #213547;
+    background-color: #ffffff;
+  }
+  a:hover {
+    color: #747bff;
+  }
+  button {
+    background-color: #f9f9f9;
+  }
+}
