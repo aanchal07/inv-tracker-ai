@@ -24,6 +24,7 @@ import AssetList from './views/components/AssetList.jsx';
 import TransactionLog from './views/components/TransactionLog.jsx';
 import ChartComponent from './views/components/ChartComponent.jsx';
 import DistributionChart from './views/components/DistributionChart.jsx';
+import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
 import TransactionForm from './views/forms/TransactionForm.jsx';
 
@@ -60,6 +61,9 @@ function App() {
     // Controller instance
     controller
   } = useAppController();
+
+  // View state management
+  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'asset-detail'
 
   // Initialize app on mount
   useEffect(() => {
@@ -290,6 +294,13 @@ function App() {
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
           />
+        ) : currentView === 'capital-gains' ? (
+          // Capital Gains Page
+          <CapitalGainsPage 
+            summary={summary}
+            config={config}
+            onBack={() => setCurrentView('dashboard')}
+          />
         ) : (
           // Dashboard Page
           <DashboardView 
@@ -298,6 +309,7 @@ function App() {
             activeChartAssetId={activeChartAssetId}
             onAddAsset={handleAddAsset}
             onOpenSettings={() => controller.openSettingsModal()}
+            onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
             onAssetClick={handleAssetClick}
             onAddTransaction={handleAddTransaction}
             onEditAsset={handleEditAsset}
@@ -325,6 +337,7 @@ const DashboardView = ({
   activeChartAssetId,
   onAddAsset, 
   onOpenSettings,
+  onNavigateToCapitalGains,
   onAssetClick,
   onAddTransaction,
   onEditAsset,
@@ -332,25 +345,47 @@ const DashboardView = ({
   onClearChartAsset
 }) => (
   <>
-    <header className="flex flex-wrap justify-between items-center mb-6 gap-4">
+    {/* Navigation Bar */}
+    <nav className="bg-white rounded-lg shadow-sm mb-6 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-2">
+            <i className="fas fa-chart-line text-2xl text-blue-600"></i>
+            <span className="text-xl font-bold text-gray-900">Investment Tracker</span>
+          </div>
+          <div className="flex items-center gap-1">
+            <button className="px-4 py-2 text-blue-600 bg-blue-50 rounded-lg font-medium border-2 border-blue-200">
+              <i className="fas fa-home mr-2"></i>Dashboard
+            </button>
+            <button 
+              onClick={onNavigateToCapitalGains}
+              className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
+            >
+              <i className="fas fa-chart-bar mr-2"></i>Capital Gains
+            </button>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={onAddAsset} 
+            className="btn btn-primary flex items-center gap-2"
+          >
+            <i className="fas fa-plus"></i><span>Add Asset</span>
+          </button>
+          <button 
+            onClick={onOpenSettings} 
+            className="btn btn-secondary flex items-center gap-2"
+          >
+            <i className="fas fa-cog"></i><span>Settings</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <header className="mb-6">
       <div>
         <h1 className="text-3xl font-bold text-gray-900">Investment Dashboard</h1>
         <p className="text-gray-500">Your personal finance overview.</p>
-      </div>
-      <div className="flex items-center gap-4">
-        <button 
-          onClick={onOpenSettings} 
-          className="text-gray-500 hover:text-blue-600 focus:outline-none"
-        >
-          <i className="fas fa-cog fa-lg"></i>
-        </button>
-        <button 
-          onClick={onAddAsset} 
-          className="btn btn-primary flex items-center gap-2"
-        >
-          <i className="fas fa-plus"></i>
-          <span>Add Asset</span>
-        </button>
       </div>
     </header>
     
@@ -536,16 +571,6 @@ const FDDetailsSection = ({ asset, currency, transactions }) => {
   const quarterlyBreakdown = CalculationService.calculateQuarterlyInterest(
     principal, interestRate, startDate, maturityDate
   );
-
-  // Debug logging
-  console.log('FD Debug Info:', {
-    principal,
-    interestRate,
-    startDate,
-    maturityDate,
-    quarterlyBreakdownLength: quarterlyBreakdown.length,
-    quarterlyBreakdown: quarterlyBreakdown.slice(0, 3) // Show first 3 quarters
-  });
 
   const totalInterestEarned = maturityAmount ? maturityAmount - principal : 0;
   const currentQuarter = CalculationService.getCurrentQuarter();
