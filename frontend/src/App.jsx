@@ -492,20 +492,23 @@ const AssetDetailView = ({
         </div>
       </header>
       
-      <main className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-1 space-y-6">
-          <StatCard title="Current Value">
-            <p className={`text-4xl font-bold ${isInactive ? 'text-gray-500' : 'text-blue-600'}`}>
-              {ConfigModel.formatCurrency(asset.currentValue, config.currency)}
+      <main className="space-y-6">
+        {/* 1. Current Value - Full Width */}
+        <StatCard title="Current Value">
+          <p className={`text-4xl font-bold ${isInactive ? 'text-gray-500' : 'text-blue-600'}`}>
+            {ConfigModel.formatCurrency(asset.currentValue, config.currency)}
+          </p>
+          {isInactive && (
+            <p className="text-xs text-amber-600 mt-1">
+              This asset is inactive and not included in portfolio totals.
             </p>
-            {isInactive && (
-              <p className="text-xs text-amber-600 mt-1">
-                This asset is inactive and not included in portfolio totals.
-              </p>
-            )}
-          </StatCard>
-          
-          <div className="bg-white p-4 rounded-lg shadow">
+          )}
+        </StatCard>
+
+        {/* 2. Details and Performance History - Side by Side */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Details Section */}
+          <div className="bg-white p-6 rounded-lg shadow">
             <h2 className="text-xl font-semibold mb-4">Details</h2>
             <div className="space-y-2 text-gray-700">
               <p><span className="font-semibold">Created On:</span> {new Date(asset.createdAt).toLocaleDateString()}</p>
@@ -527,23 +530,150 @@ const AssetDetailView = ({
               )}
             </div>
           </div>
+
+          {/* Performance History */}
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h2 className="text-xl font-semibold mb-4">Performance History</h2>
+            <ChartComponent
+              forAssetId={assetId}
+              assets={summary.assets}
+              currency={config.currency}
+            />
+          </div>
         </div>
-        
-        <div className="lg:col-span-2 space-y-6">
-          <ChartComponent
-            forAssetId={assetId}
-            assets={summary.assets}
-            currency={config.currency}
-          />
-          
-          <TransactionLog
-            transactions={summary.transactions}
-            loading={false}
-            currency={config.currency}
-            forAssetId={assetId}
-          />
-        </div>
+
+        {/* 3. Quarterly Breakdown and Transaction Log - Side by Side (FD only) */}
+        {asset.type === 'Fixed Deposit' && asset.metadata?.interestRate && asset.metadata?.maturityDate ? (
+          <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+            {/* Quarterly Breakdown - Takes more space */}
+            <div className="xl:col-span-3">
+              <QuarterlyBreakdownTable 
+                asset={asset} 
+                currency={config.currency} 
+                transactions={summary.transactions} 
+              />
+            </div>
+            
+            {/* Transaction Log - Takes less space */}
+            <div className="xl:col-span-2">
+              <div className="bg-white p-6 rounded-lg shadow">
+                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+                  <i className="fas fa-list text-blue-600"></i>
+                  Transaction Log
+                </h2>
+                <TransactionLog
+                  transactions={summary.transactions}
+                  loading={false}
+                  currency={config.currency}
+                  forAssetId={assetId}
+                />
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Transaction Log Full Width for other asset types */
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+              <i className="fas fa-list text-blue-600"></i>
+              Transaction Log
+            </h2>
+            <TransactionLog
+              transactions={summary.transactions}
+              loading={false}
+              currency={config.currency}
+              forAssetId={assetId}
+            />
+          </div>
+        )}
       </main>
+    </div>
+  );
+};
+
+// Quarterly Interest Breakdown Component
+const QuarterlyBreakdownTable = ({ asset, currency, transactions }) => {
+  // Find the initial transaction to get the principal amount
+  const initialTransaction = transactions
+    .filter(tx => tx.assetId === asset.id && tx.type === 'Credit')
+    .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+
+  if (!initialTransaction) return null;
+
+  const principal = initialTransaction.amount;
+  const interestRate = parseFloat(asset.metadata.interestRate);
+  const startDate = new Date(asset.createdAt);
+  const maturityDate = new Date(asset.metadata.maturityDate);
+
+  // Calculate quarterly interest breakdown
+  const quarterlyBreakdown = CalculationService.calculateQuarterlyInterest(
+    principal, interestRate, startDate, maturityDate
+  );
+
+  const currentQuarter = CalculationService.getCurrentQuarter();
+
+  if (quarterlyBreakdown.length === 0) return null;
+
+  return (
+    <div className="bg-white p-6 rounded-lg shadow">
+      <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
+        <i className="fas fa-chart-line text-blue-600"></i>
+        Quarterly Interest Breakdown
+      </h2>
+      <p className="text-sm text-gray-600 mb-4">Financial Year: April 1st - March 31st</p>
+      
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead className="bg-gray-50">
+            <tr>
+              <th className="px-3 py-2 text-left font-medium text-gray-700">Quarter</th>
+              <th className="px-3 py-2 text-left font-medium text-gray-700">Period</th>
+              <th className="px-3 py-2 text-left font-medium text-gray-700">Days</th>
+              <th className="px-3 py-2 text-right font-medium text-gray-700">Principal</th>
+              <th className="px-3 py-2 text-right font-medium text-gray-700">Interest Earned</th>
+              <th className="px-3 py-2 text-right font-medium text-gray-700">Total Interest</th>
+              <th className="px-3 py-2 text-right font-medium text-gray-700">Value</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200">
+            {quarterlyBreakdown.map((quarter, index) => {
+              const isCurrentQuarter = quarter.quarter === currentQuarter.name && 
+                quarter.year === new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0);
+              
+              return (
+                <tr key={index} className={isCurrentQuarter ? 'bg-yellow-50' : 'hover:bg-gray-50'}>
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">FY{quarter.year}-{quarter.year + 1} {quarter.quarter}</span>
+                      {isCurrentQuarter && <span className="text-xs bg-yellow-200 text-yellow-800 px-1 rounded">Current</span>}
+                    </div>
+                    <div className="text-xs text-gray-500">{quarter.label}</div>
+                  </td>
+                  <td className="px-3 py-2 text-xs text-gray-600">{quarter.period}</td>
+                  <td className="px-3 py-2 text-center">{quarter.days}</td>
+                  <td className="px-3 py-2 text-right font-mono text-sm">
+                    {ConfigModel.formatCurrency(quarter.principal, currency)}
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono text-sm text-green-600">
+                    +{ConfigModel.formatCurrency(quarter.interestEarned, currency)}
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono text-sm font-medium">
+                    {ConfigModel.formatCurrency(quarter.totalInterestToDate, currency)}
+                  </td>
+                  <td className="px-3 py-2 text-right font-mono text-sm font-bold">
+                    {ConfigModel.formatCurrency(quarter.currentValue, currency)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      
+      <div className="mt-4 text-xs text-gray-500 space-y-1">
+        <p>• Interest calculated based on {parseFloat(asset.metadata.interestRate)}% annual rate compounded quarterly</p>
+        <p>• Current quarter is highlighted in yellow</p>
+        <p>• Financial year runs from April 1st to March 31st</p>
+      </div>
     </div>
   );
 };
@@ -604,67 +734,7 @@ const FDDetailsSection = ({ asset, currency, transactions }) => {
         </div>
       </div>
 
-      {/* Quarterly Interest Breakdown */}
-      {quarterlyBreakdown.length > 0 && (
-        <div className="border-t border-gray-100 pt-4">
-          <h3 className="text-lg font-semibold text-gray-800 mb-3">Quarterly Interest Breakdown</h3>
-          <p className="text-sm text-gray-600 mb-3">Financial Year: April 1st - March 31st</p>
-          
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-3 py-2 text-left font-medium text-gray-700">Quarter</th>
-                  <th className="px-3 py-2 text-left font-medium text-gray-700">Period</th>
-                  <th className="px-3 py-2 text-left font-medium text-gray-700">Days</th>
-                  <th className="px-3 py-2 text-right font-medium text-gray-700">Principal</th>
-                  <th className="px-3 py-2 text-right font-medium text-gray-700">Interest Earned</th>
-                  <th className="px-3 py-2 text-right font-medium text-gray-700">Total Interest</th>
-                  <th className="px-3 py-2 text-right font-medium text-gray-700">Value</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {quarterlyBreakdown.map((quarter, index) => {
-                  const isCurrentQuarter = quarter.quarter === currentQuarter.name && 
-                    quarter.year === new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0);
-                  
-                  return (
-                    <tr key={index} className={isCurrentQuarter ? 'bg-yellow-50' : 'hover:bg-gray-50'}>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">FY{quarter.year}-{quarter.year + 1} {quarter.quarter}</span>
-                          {isCurrentQuarter && <span className="text-xs bg-yellow-200 text-yellow-800 px-1 rounded">Current</span>}
-                        </div>
-                        <div className="text-xs text-gray-500">{quarter.label}</div>
-                      </td>
-                      <td className="px-3 py-2 text-xs text-gray-600">{quarter.period}</td>
-                      <td className="px-3 py-2 text-center">{quarter.days}</td>
-                      <td className="px-3 py-2 text-right font-mono text-sm">
-                        {ConfigModel.formatCurrency(quarter.principal, currency)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-sm text-green-600">
-                        +{ConfigModel.formatCurrency(quarter.interestEarned, currency)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-sm font-medium">
-                        {ConfigModel.formatCurrency(quarter.totalInterestToDate, currency)}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono text-sm font-bold">
-                        {ConfigModel.formatCurrency(quarter.currentValue, currency)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          
-          <div className="mt-3 text-xs text-gray-500">
-            <p>• Interest calculated based on {interestRate}% annual rate compounded quarterly</p>
-            <p>• Current quarter is highlighted in yellow</p>
-            <p>• Financial year runs from April 1st to March 31st</p>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 };
