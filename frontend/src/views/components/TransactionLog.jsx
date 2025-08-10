@@ -53,8 +53,10 @@ const TransactionLog = ({
                 
                 <div className="text-right">
                   <p className={`font-bold ${TransactionModel.getTransactionColorClass(tx)}`}>
-                    {TransactionModel.getDisplayAmount(tx)}
-                    {ConfigModel.formatCurrency(Math.abs(tx.amount), currency)}
+                    {tx.amount === 0 
+                      ? ConfigModel.formatCurrency(0, currency)
+                      : (TransactionModel.isCredit(tx) ? '+' : '-') + ConfigModel.formatCurrency(Math.abs(tx.amount), currency)
+                    }
                   </p>
                   <p className="text-xs text-gray-400">
                     {TransactionModel.formatDate(tx.date)}

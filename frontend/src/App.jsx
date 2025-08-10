@@ -21,6 +21,8 @@ import StatCard from './views/components/StatCard.jsx';
 import Modal from './views/components/Modal.jsx';
 import AssetList from './views/components/AssetList.jsx';
 import TransactionLog from './views/components/TransactionLog.jsx';
+import ChartComponent from './views/components/ChartComponent.jsx';
+import DistributionChart from './views/components/DistributionChart.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
 import TransactionForm from './views/forms/TransactionForm.jsx';
 
@@ -353,23 +355,12 @@ const DashboardView = ({
     
     <main className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-2 space-y-6">
-        {/* Chart Component would go here */}
-        <div className="bg-white p-4 rounded-lg shadow">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-semibold">Performance History</h2>
-            {activeChartAssetId && (
-              <button 
-                onClick={onClearChartAsset} 
-                className="text-sm text-blue-600 hover:underline"
-              >
-                Show Overall Portfolio
-              </button>
-            )}
-          </div>
-          <div className="h-64 flex items-center justify-center text-gray-500">
-            Chart Component (Chart.js integration)
-          </div>
-        </div>
+        <ChartComponent
+          activeChartAssetId={activeChartAssetId}
+          assets={summary.assets}
+          currency={config.currency}
+          onClearChartAsset={onClearChartAsset}
+        />
         
         <TransactionLog
           transactions={summary.transactions}
@@ -385,13 +376,10 @@ const DashboardView = ({
           </p>
         </StatCard>
         
-        {/* Distribution Chart would go here */}
-        <div className="bg-white p-4 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-4">Asset Distribution</h2>
-          <div className="h-64 flex items-center justify-center text-gray-500">
-            Distribution Chart (Chart.js integration)
-          </div>
-        </div>
+        <DistributionChart 
+          data={summary.distribution} 
+          currency={config.currency} 
+        />
         
         <AssetList
           assets={summary.assets}
@@ -491,13 +479,11 @@ const AssetDetailView = ({
         </div>
         
         <div className="lg:col-span-2 space-y-6">
-          {/* Asset-specific chart would go here */}
-          <div className="bg-white p-4 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4">Performance History</h2>
-            <div className="h-64 flex items-center justify-center text-gray-500">
-              Asset Chart Component
-            </div>
-          </div>
+          <ChartComponent
+            forAssetId={selectedAssetId}
+            assets={summary.assets}
+            currency={config.currency}
+          />
           
           <TransactionLog
             transactions={summary.transactions}
