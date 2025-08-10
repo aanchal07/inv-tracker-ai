@@ -114,7 +114,14 @@ class TransactionModel {
    * @returns {string} Formatted date string
    */
   static formatDate(date) {
-    return new Date(date).toLocaleDateString();
+    return new Date(date).toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true
+    });
   }
 }
 

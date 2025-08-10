@@ -179,7 +179,7 @@ async function main() {
         app.get('/api/summary', async (req, res) => {
             const assets = await assetsCollection.find().toArray();
             const transactions = await transactionsCollection.aggregate([
-                { $sort: { date: -1 } },
+                { $sort: { date: -1, _id: -1 } }, // Sort by timestamp descending, then by _id for tie-breaking
                 { $limit: 100 },
                 { $lookup: { from: 'assets', localField: 'assetId', foreignField: '_id', as: 'assetInfo' }},
                 { $unwind: '$assetInfo' },
@@ -222,7 +222,7 @@ async function main() {
             const { assetId } = req.query;
             const matchQuery = assetId ? { assetId: new ObjectId(assetId) } : {};
 
-            const transactions = await transactionsCollection.find(matchQuery).sort({ date: 1 }).toArray();
+            const transactions = await transactionsCollection.find(matchQuery).sort({ date: 1, _id: 1 }).toArray();
             
             const dataPoints = {};
             const assetValues = {};
