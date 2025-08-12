@@ -12,7 +12,8 @@ const TransactionLog = ({
   loading, 
   currency,
   forAssetId = null,
-  maxTransactions = 50 
+  maxTransactions = 50,
+  onDeleteTransaction = null
 }) => {
   const transactionsToShow = transactions.filter(tx => 
     forAssetId ? tx.assetId === forAssetId : true
@@ -51,16 +52,31 @@ const TransactionLog = ({
                   </div>
                 </div>
                 
-                <div className="text-right">
-                  <p className={`font-bold ${TransactionModel.getTransactionColorClass(tx)}`}>
-                    {tx.amount === 0 
-                      ? ConfigModel.formatCurrency(0, currency)
-                      : (TransactionModel.isCredit(tx) ? '+' : '-') + ConfigModel.formatCurrency(Math.abs(tx.amount), currency)
-                    }
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    {TransactionModel.formatDate(tx.date)}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className={`font-bold ${TransactionModel.getTransactionColorClass(tx)}`}>
+                      {tx.amount === 0 
+                        ? ConfigModel.formatCurrency(0, currency)
+                        : (TransactionModel.isCredit(tx) ? '+' : '-') + ConfigModel.formatCurrency(Math.abs(tx.amount), currency)
+                      }
+                    </p>
+                    <p className="text-xs text-gray-400">
+                      {TransactionModel.formatDate(tx.date)}
+                    </p>
+                  </div>
+                  
+                  {onDeleteTransaction && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteTransaction(tx.id);
+                      }}
+                      className="text-gray-400 hover:text-red-500 text-xs p-1"
+                      title="Delete Transaction"
+                    >
+                      <i className="fas fa-trash" />
+                    </button>
+                  )}
                 </div>
               </div>
             );

@@ -35,6 +35,7 @@ class AppController {
       editableAsset: null,
       transactionAssetId: null,
       confirmAction: null,
+      confirmMessage: null,
       
       // Chart and page state
       activeChartAssetId: null,
@@ -158,9 +159,10 @@ class AppController {
     this.setState({ isSettingsModalOpen: false });
   }
 
-  openConfirmModal(action) {
+  openConfirmModal(action, message = null) {
     this.setState({
       confirmAction: action,
+      confirmMessage: message,
       isConfirmModalOpen: true
     });
   }
@@ -168,6 +170,7 @@ class AppController {
   closeConfirmModal() {
     this.setState({
       confirmAction: null,
+      confirmMessage: null,
       isConfirmModalOpen: false
     });
   }

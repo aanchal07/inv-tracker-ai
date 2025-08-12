@@ -35,6 +35,16 @@ class AssetModel {
   }
 
   /**
+   * Permanently delete an asset (hard delete)
+   * This will also delete all associated transactions
+   * @param {string} assetId - Asset ID
+   * @returns {Promise<Object>} Deletion result with count of deleted transactions
+   */
+  static async deletePermanent(assetId) {
+    return await ApiService.delete(`/api/assets/${assetId}/permanent`);
+  }
+
+  /**
    * Get portfolio summary including assets
    * @returns {Promise<Object>} Portfolio summary
    */

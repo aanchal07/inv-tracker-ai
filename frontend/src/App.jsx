@@ -53,6 +53,7 @@ function App() {
     editableAsset,
     transactionAssetId,
     confirmAction,
+    confirmMessage,
     
     // Navigation state
     selectedAssetId,
@@ -93,8 +94,37 @@ function App() {
     controller.openConfirmModal(deleteAction);
   };
 
+  const handleDeleteAssetPermanent = (assetId) => {
+    const deleteAction = async () => {
+      try {
+        const result = await AssetModel.deletePermanent(assetId);
+        console.log(`Permanently deleted asset: ${result.assetName}, removed ${result.deletedTransactions} transactions`);
+        controller.goToDashboard(); // Go back to dashboard after deleting
+        await controller.refreshData();
+      } catch (error) {
+        controller.handleError(error);
+      }
+    };
+    
+    controller.openConfirmModal(deleteAction, 'This will PERMANENTLY delete the asset and ALL its transactions. This action cannot be undone!');
+  };
+
   const handleAddTransaction = (assetId) => {
     controller.openTransactionModal(assetId);
+  };
+
+  const handleDeleteTransaction = (transactionId) => {
+    const deleteAction = async () => {
+      try {
+        const result = await TransactionModel.delete(transactionId);
+        console.log(`Transaction deleted successfully: ${result.message}`);
+        await controller.refreshData();
+      } catch (error) {
+        controller.handleError(error);
+      }
+    };
+    
+    controller.openConfirmModal(deleteAction, 'This will permanently delete the transaction and reverse its effect on the asset value. This action cannot be undone!');
   };
 
   const handleAssetSubmit = async (formData) => {
@@ -264,7 +294,9 @@ function App() {
           title="Are you sure?"
         >
           <div className="text-center">
-            <p className="text-gray-600 mb-6">This action cannot be undone.</p>
+            <p className="text-gray-600 mb-6">
+              {confirmMessage || 'This action cannot be undone.'}
+            </p>
             <div className="flex justify-center gap-4">
               <button 
                 onClick={() => controller.closeConfirmModal()} 
@@ -293,6 +325,7 @@ function App() {
             onAddTransaction={handleAddTransaction}
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
+            onDeleteAssetPermanent={handleDeleteAssetPermanent}
           />
         ) : currentView === 'capital-gains' ? (
           // Capital Gains Page
@@ -314,6 +347,8 @@ function App() {
             onAddTransaction={handleAddTransaction}
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
+            onDeleteAssetPermanent={handleDeleteAssetPermanent}
+            onDeleteTransaction={handleDeleteTransaction}
             onClearChartAsset={() => controller.clearActiveChartAsset()}
           />
         )}
@@ -342,6 +377,8 @@ const DashboardView = ({
   onAddTransaction,
   onEditAsset,
   onDeleteAsset,
+  onDeleteAssetPermanent,
+  onDeleteTransaction,
   onClearChartAsset
 }) => (
   <>
@@ -402,6 +439,7 @@ const DashboardView = ({
           transactions={summary.transactions}
           loading={false}
           currency={config.currency}
+          onDeleteTransaction={onDeleteTransaction}
         />
       </div>
       
@@ -427,6 +465,7 @@ const DashboardView = ({
           onAddTransaction={onAddTransaction}
           onEditAsset={onEditAsset}
           onDeleteAsset={onDeleteAsset}
+          onDeleteAssetPermanent={onDeleteAssetPermanent}
         />
       </div>
     </main>
@@ -440,7 +479,8 @@ const AssetDetailView = ({
   onBack,
   onAddTransaction,
   onEditAsset,
-  onDeleteAsset
+  onDeleteAsset,
+  onDeleteAssetPermanent
 }) => {
   const asset = summary.assets.find(a => a.id === assetId);
   
@@ -488,6 +528,13 @@ const AssetDetailView = ({
             disabled={isDeleted}
           >
             <i className="fas fa-trash"></i><span>Delete</span>
+          </button>
+          <button 
+            onClick={() => onDeleteAssetPermanent(asset.id)} 
+            className="btn bg-red-800 hover:bg-red-900 text-white flex items-center gap-2" 
+            title="Permanently delete asset and all transactions"
+          >
+            <i className="fas fa-trash-alt"></i><span>Delete Forever</span>
           </button>
         </div>
       </header>
@@ -566,6 +613,7 @@ const AssetDetailView = ({
                   loading={false}
                   currency={config.currency}
                   forAssetId={assetId}
+                  onDeleteTransaction={handleDeleteTransaction}
                 />
               </div>
             </div>
@@ -582,6 +630,7 @@ const AssetDetailView = ({
               loading={false}
               currency={config.currency}
               forAssetId={assetId}
+              onDeleteTransaction={handleDeleteTransaction}
             />
           </div>
         )}

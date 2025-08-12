@@ -144,6 +144,37 @@ async function main() {
             }
         });
 
+        // Permanent asset deletion endpoint
+        app.delete('/api/assets/:id/permanent', async (req, res) => {
+            try {
+                const assetId = new ObjectId(req.params.id);
+                const asset = await assetsCollection.findOne({ _id: assetId });
+
+                if (!asset) {
+                    return res.status(404).json({ message: "Asset not found" });
+                }
+
+                // Delete all transactions associated with this asset first
+                const deletedTransactions = await transactionsCollection.deleteMany({ assetId: assetId });
+                
+                // Then delete the asset permanently
+                const deletedAsset = await assetsCollection.deleteOne({ _id: assetId });
+
+                if (deletedAsset.deletedCount === 0) {
+                    return res.status(404).json({ message: "Asset not found" });
+                }
+
+                res.status(200).json({ 
+                    message: "Asset permanently deleted",
+                    deletedTransactions: deletedTransactions.deletedCount,
+                    assetName: asset.name
+                });
+            } catch (err) {
+                console.error('Error permanently deleting asset:', err);
+                res.status(400).json({ message: "Invalid Asset ID" });
+            }
+        });
+
         app.post('/api/transactions', async (req, res) => {
             const { assetId, type, amount, description, date } = req.body;
             if (!assetId || !type || amount === undefined) {
@@ -173,6 +204,57 @@ async function main() {
 
             } catch(err) {
                  res.status(400).json({ message: "Invalid Asset ID" });
+            }
+        });
+
+        // Delete transaction endpoint
+        app.delete('/api/transactions/:id', async (req, res) => {
+            try {
+                const transactionId = new ObjectId(req.params.id);
+                const transaction = await transactionsCollection.findOne({ _id: transactionId });
+
+                if (!transaction) {
+                    return res.status(404).json({ message: "Transaction not found" });
+                }
+
+                // Get the asset to update its current value
+                const asset = await assetsCollection.findOne({ _id: transaction.assetId });
+                if (!asset) {
+                    return res.status(404).json({ message: "Associated asset not found" });
+                }
+
+                // Reverse the transaction effect on asset value
+                let valueUpdate = 0;
+                if (transaction.type === 'Credit') {
+                    valueUpdate = -transaction.amount; // Subtract the credit
+                } else if (transaction.type === 'Debit') {
+                    valueUpdate = transaction.amount; // Add back the debit
+                }
+                // For 'Update' type transactions, we can't easily reverse the effect
+                // as we don't know the previous value, so we skip value adjustment
+
+                if (transaction.type !== 'Update' && valueUpdate !== 0) {
+                    await assetsCollection.updateOne(
+                        { _id: transaction.assetId },
+                        { $inc: { currentValue: valueUpdate } }
+                    );
+                }
+
+                // Delete the transaction
+                const deletedTransaction = await transactionsCollection.deleteOne({ _id: transactionId });
+
+                if (deletedTransaction.deletedCount === 0) {
+                    return res.status(404).json({ message: "Transaction not found" });
+                }
+
+                res.status(200).json({ 
+                    message: "Transaction deleted successfully",
+                    transactionId: req.params.id,
+                    reversedAmount: valueUpdate
+                });
+            } catch (err) {
+                console.error('Error deleting transaction:', err);
+                res.status(400).json({ message: "Invalid Transaction ID" });
             }
         });
 

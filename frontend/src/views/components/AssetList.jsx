@@ -16,7 +16,8 @@ const AssetList = ({
   onAssetClick,
   onAddTransaction,
   onEditAsset,
-  onDeleteAsset
+  onDeleteAsset,
+  onDeleteAssetPermanent
 }) => {
   return (
     <div className="bg-white p-4 rounded-lg shadow">
@@ -98,6 +99,14 @@ const AssetList = ({
                           <i className="fas fa-trash" />
                         </button>
                       )}
+                      
+                      <button
+                        onClick={() => onDeleteAssetPermanent(asset.id)}
+                        className="hover:text-red-800"
+                        title="Permanently Delete Asset and All Transactions"
+                      >
+                        <i className="fas fa-trash-alt" />
+                      </button>
                     </div>
                   )}
                 </div>

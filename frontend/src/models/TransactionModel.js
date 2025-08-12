@@ -16,6 +16,16 @@ class TransactionModel {
   }
 
   /**
+   * Delete a transaction permanently
+   * This will also reverse the transaction's effect on the asset value
+   * @param {string} transactionId - Transaction ID
+   * @returns {Promise<Object>} Deletion result
+   */
+  static async delete(transactionId) {
+    return await ApiService.delete(`/api/transactions/${transactionId}`);
+  }
+
+  /**
    * Validate transaction data before submission
    * @param {Object} transactionData - Transaction data to validate
    * @returns {Object} Validation result {isValid: boolean, errors: array}
