@@ -326,6 +326,7 @@ function App() {
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
             onDeleteAssetPermanent={handleDeleteAssetPermanent}
+            onDeleteTransaction={handleDeleteTransaction}
           />
         ) : currentView === 'capital-gains' ? (
           // Capital Gains Page
@@ -480,7 +481,8 @@ const AssetDetailView = ({
   onAddTransaction,
   onEditAsset,
   onDeleteAsset,
-  onDeleteAssetPermanent
+  onDeleteAssetPermanent,
+  onDeleteTransaction
 }) => {
   const asset = summary.assets.find(a => a.id === assetId);
   
@@ -613,7 +615,7 @@ const AssetDetailView = ({
                   loading={false}
                   currency={config.currency}
                   forAssetId={assetId}
-                  onDeleteTransaction={handleDeleteTransaction}
+                  onDeleteTransaction={onDeleteTransaction}
                 />
               </div>
             </div>
@@ -630,7 +632,7 @@ const AssetDetailView = ({
               loading={false}
               currency={config.currency}
               forAssetId={assetId}
-              onDeleteTransaction={handleDeleteTransaction}
+              onDeleteTransaction={onDeleteTransaction}
             />
           </div>
         )}
