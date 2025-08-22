@@ -28,6 +28,7 @@ import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
 import BulkImportPage from './views/pages/BulkImportPage.jsx';
 import BankAccountImportPage from './views/pages/BankAccountImportPage.jsx';
 import ClearDataModal from './views/components/ClearDataModal.jsx';
+import Sidebar from './views/components/Sidebar.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
 import TransactionForm from './views/forms/TransactionForm.jsx';
 
@@ -69,6 +70,13 @@ function App() {
   // View state management
   const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'bank-account-import', 'asset-detail'
   const [isClearDataModalOpen, setIsClearDataModalOpen] = React.useState(false);
+  
+  // Sidebar state
+  const [sidebarOpen, setSidebarOpen] = React.useState(false);
+  
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen);
+  };
 
   // Initialize app on mount
   useEffect(() => {
@@ -244,23 +252,39 @@ function App() {
   // Main App Render
   return (
     <div className="bg-slate-100 min-h-screen font-sans text-gray-800">
+      {/* Sidebar Navigation */}
+      <Sidebar 
+        isOpen={sidebarOpen}
+        onToggle={toggleSidebar}
+        currentView={currentView}
+        onNavigateToDashboard={() => setCurrentView('dashboard')}
+        onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
+        onNavigateToImport={() => setCurrentView('bulk-import')}
+        onNavigateToBankAccountImport={() => setCurrentView('bank-account-import')}
+        onOpenAddAssetModal={handleAddAsset}
+        onOpenSettingsModal={() => controller.openSettingsModal()}
+        onOpenClearDataModal={handleOpenClearDataModal}
+      />
+
+      {/* Global Styles */}
+      <style>{`
+        .btn {
+          padding: 0.5rem 1rem; 
+          border-radius: 0.375rem; 
+          font-weight: 600; 
+          color: white; 
+          transition: background-color 0.2s; 
+          box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
+        }
+        .btn:hover:not(.btn-disabled) { filter: brightness(1.1); }
+        .btn-primary { background-color: #2563eb; }
+        .btn-secondary { background-color: #6b7280; color: white; }
+        .btn-danger { background-color: #dc2626; }
+        .btn-disabled { background-color: #d1d5db; color: #6b7280; cursor: not-allowed; }
+      `}</style>
+
+      {/* Main Content */}
       <div className="p-4 md:p-6 lg:p-8">
-        {/* Global Styles */}
-        <style>{`
-          .btn {
-            padding: 0.5rem 1rem; 
-            border-radius: 0.375rem; 
-            font-weight: 600; 
-            color: white; 
-            transition: background-color 0.2s; 
-            box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
-          }
-          .btn:hover:not(.btn-disabled) { filter: brightness(1.1); }
-          .btn-primary { background-color: #2563eb; }
-          .btn-secondary { background-color: #6b7280; color: white; }
-          .btn-danger { background-color: #dc2626; }
-          .btn-disabled { background-color: #d1d5db; color: #6b7280; cursor: not-allowed; }
-        `}</style>
 
         {/* Modals */}
         <Modal 
@@ -363,6 +387,7 @@ function App() {
             onDeleteAsset={handleDeleteAsset}
             onDeleteAssetPermanent={handleDeleteAssetPermanent}
             onDeleteTransaction={handleDeleteTransaction}
+            onToggleSidebar={toggleSidebar}
           />
         ) : currentView === 'capital-gains' ? (
           // Capital Gains Page
@@ -370,18 +395,21 @@ function App() {
             summary={summary}
             config={config}
             onBack={() => setCurrentView('dashboard')}
+            onToggleSidebar={toggleSidebar}
           />
         ) : currentView === 'bulk-import' ? (
           // Bulk Import Page
           <BulkImportPage 
             onBack={() => setCurrentView('dashboard')}
             onImportComplete={handleImportComplete}
+            onToggleSidebar={toggleSidebar}
           />
         ) : currentView === 'bank-account-import' ? (
           // Bank Account Import Page
           <BankAccountImportPage 
             onNavigateBack={() => setCurrentView('dashboard')}
             onImportComplete={handleBankAccountImportComplete}
+            onToggleSidebar={toggleSidebar}
           />
         ) : (
           // Dashboard Page
@@ -389,12 +417,6 @@ function App() {
             summary={summary}
             config={config}
             activeChartAssetId={activeChartAssetId}
-            onAddAsset={handleAddAsset}
-            onOpenSettings={() => controller.openSettingsModal()}
-            onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
-            onNavigateToImport={() => setCurrentView('bulk-import')}
-            onNavigateToBankAccountImport={() => setCurrentView('bank-account-import')}
-            onOpenClearDataModal={handleOpenClearDataModal}
             onAssetClick={handleAssetClick}
             onAddTransaction={handleAddTransaction}
             onEditAsset={handleEditAsset}
@@ -402,17 +424,10 @@ function App() {
             onDeleteAssetPermanent={handleDeleteAssetPermanent}
             onDeleteTransaction={handleDeleteTransaction}
             onClearChartAsset={() => controller.clearActiveChartAsset()}
+            onToggleSidebar={toggleSidebar}
           />
         )}
       </div>
-
-      {/* External Dependencies */}
-      <link 
-        rel="stylesheet" 
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.2.0/css/all.min.css" 
-        crossOrigin="anonymous" 
-        referrerPolicy="no-referrer" 
-      />
     </div>
   );
 }
@@ -422,80 +437,42 @@ const DashboardView = ({
   summary, 
   config, 
   activeChartAssetId,
-  onAddAsset, 
-  onOpenSettings,
-  onNavigateToCapitalGains,
-  onNavigateToImport,
-  onNavigateToBankAccountImport,
-  onOpenClearDataModal,
   onAssetClick,
   onAddTransaction,
   onEditAsset,
   onDeleteAsset,
   onDeleteAssetPermanent,
   onDeleteTransaction,
-  onClearChartAsset
+  onClearChartAsset,
+  onToggleSidebar
 }) => (
   <>
-    {/* Navigation Bar */}
-    <nav className="bg-white rounded-lg shadow-sm mb-6 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-6">
-          <div className="flex items-center gap-2">
-            <i className="fas fa-chart-line text-2xl text-blue-600"></i>
-            <span className="text-xl font-bold text-gray-900">Investment Tracker</span>
-          </div>
-          <div className="flex items-center gap-1">
-            <button className="px-4 py-2 text-blue-600 bg-blue-50 rounded-lg font-medium border-2 border-blue-200">
-              <i className="fas fa-home mr-2"></i>Dashboard
-            </button>
-            <button 
-              onClick={onNavigateToCapitalGains}
-              className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
-            >
-              <i className="fas fa-chart-bar mr-2"></i>Capital Gains
-            </button>
-            <button 
-              onClick={onNavigateToImport}
-              className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
-            >
-              <i className="fas fa-upload mr-2"></i>Import FDs
-            </button>
-            <button 
-              onClick={onNavigateToBankAccountImport}
-              className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
-            >
-              <i className="fas fa-university mr-2"></i>Import Bank Accounts
-            </button>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button 
-            onClick={onAddAsset} 
-            className="btn btn-primary flex items-center gap-2"
-          >
-            <i className="fas fa-plus"></i><span>Add Asset</span>
-          </button>
-          <button 
-            onClick={onOpenSettings} 
-            className="btn btn-secondary flex items-center gap-2"
-          >
-            <i className="fas fa-cog"></i><span>Settings</span>
-          </button>
-          <button 
-            onClick={onOpenClearDataModal} 
-            className="btn btn-danger flex items-center gap-2"
-          >
-            <i className="fas fa-trash-alt"></i><span>Clear All Data</span>
-          </button>
-        </div>
-      </div>
-    </nav>
-
+    {/* Header */}
     <header className="mb-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Investment Dashboard</h1>
-        <p className="text-gray-500">Your personal finance overview.</p>
+      <div className="flex items-center gap-4">
+        <button
+          onClick={onToggleSidebar}
+          className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
+          aria-label="Open navigation menu"
+        >
+          <svg 
+            width="24" 
+            height="24" 
+            viewBox="0 0 24 24" 
+            fill="none" 
+            stroke="currentColor" 
+            strokeWidth="2"
+            className="w-6 h-6"
+          >
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Investment Dashboard</h1>
+          <p className="text-gray-500">Your personal finance overview.</p>
+        </div>
       </div>
     </header>
     
@@ -554,7 +531,8 @@ const AssetDetailView = ({
   onEditAsset,
   onDeleteAsset,
   onDeleteAssetPermanent,
-  onDeleteTransaction
+  onDeleteTransaction,
+  onToggleSidebar
 }) => {
   const asset = summary.assets.find(a => a.id === assetId);
   
@@ -570,9 +548,30 @@ const AssetDetailView = ({
     <div>
       <header className="flex flex-wrap justify-between items-center mb-6 gap-4">
         <div>
-          <button onClick={onBack} className="btn btn-secondary mb-4 flex items-center gap-2">
-            <i className="fas fa-arrow-left"></i> Back to Dashboard
-          </button>
+          <div className="flex items-center gap-2 mb-4">
+            <button
+              onClick={onToggleSidebar}
+              className="p-2 text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
+              aria-label="Open navigation menu"
+            >
+              <svg 
+                width="24" 
+                height="24" 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke="currentColor" 
+                strokeWidth="2"
+                className="w-6 h-6"
+              >
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+            </button>
+            <button onClick={onBack} className="btn btn-secondary flex items-center gap-2">
+              <i className="fas fa-arrow-left"></i> Back to Dashboard
+            </button>
+          </div>
           <div className="flex items-center gap-4">
             <i className={`fas ${AssetModel.getAssetIcon(asset.type)} text-3xl text-blue-600 w-8 text-center`}></i>
             <div>
