@@ -131,6 +131,7 @@ class AssetModel {
   static getAssetIcon(type) {
     const iconMap = {
       'Bank': 'fa-building-columns',
+      'Bank Account': 'fa-building-columns',
       'Stock': 'fa-chart-line',
       'Mutual Fund': 'fa-layer-group',
       'Fixed Deposit': 'fa-piggy-bank'

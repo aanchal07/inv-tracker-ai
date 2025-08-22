@@ -347,7 +347,7 @@ async function main() {
                 const assetIdStr = tx.assetId.toString();
                 
                 if (!assetValues[assetIdStr]) {
-                   const initialTx = transactions.find(t => t.assetId.equals(tx.assetId) && t.description === 'Initial investment');
+                   const initialTx = transactions.find(t => t.assetId.toString() === tx.assetId.toString() && t.description === 'Initial investment');
                    assetValues[assetIdStr] = initialTx ? initialTx.amount : 0;
                 }
 

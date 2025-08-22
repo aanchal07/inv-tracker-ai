@@ -959,6 +959,21 @@ class ImportService {
 
     return csvContent;
   }
+
+  /**
+   * Clean up uploaded file
+   * @param {string} filePath - Path to the uploaded file
+   */
+  static cleanupUploadedFile(filePath) {
+    if (filePath) {
+      try {
+        fs.unlinkSync(filePath);
+        console.log(`Cleaned up uploaded file: ${filePath}`);
+      } catch (error) {
+        console.warn('Failed to cleanup uploaded file:', error.message);
+      }
+    }
+  }
 }
 
 module.exports = ImportService;

@@ -133,6 +133,8 @@ class BankAccountService {
       type: 'Bank Account',
       date: initialRecord.date,
       amount: initialRecord.amount,
+      currentValue: initialRecord.amount, // For frontend compatibility
+      createdAt: initialRecord.date, // For frontend compatibility
       status: 'Active',
       metadata: {
         accountType: 'Generic',
@@ -158,11 +160,11 @@ class BankAccountService {
    */
   async createInitialTransaction(accountId, record) {
     const transaction = {
-      assetId: accountId.toString(),
-      type: 'initial_balance',
+      assetId: accountId, // Store as ObjectId for proper lookup
+      type: 'Credit',
       amount: record.amount,
       date: record.date,
-      description: `Initial balance for bank account`,
+      description: 'Initial investment',
       metadata: {
         isImported: true,
         importType: 'bank_account',
@@ -181,8 +183,8 @@ class BankAccountService {
    */
   async createBalanceUpdateTransaction(accountId, record, previousBalance) {
     const transaction = {
-      assetId: accountId.toString(),
-      type: 'balance_update',
+      assetId: accountId, // Store as ObjectId for proper lookup
+      type: 'Update',
       amount: record.amount,
       previousAmount: previousBalance,
       date: record.date,
@@ -207,7 +209,7 @@ class BankAccountService {
    */
   async updateAccountCurrentBalance(accountId, newBalance, updateDate) {
     const transactionCount = await this.transactionsCollection.countDocuments({
-      assetId: accountId.toString()
+      assetId: accountId // Query with ObjectId since we now store it as ObjectId
     });
 
     await this.assetsCollection.updateOne(
@@ -215,6 +217,7 @@ class BankAccountService {
       {
         $set: {
           amount: newBalance,
+          currentValue: newBalance, // For frontend compatibility
           'metadata.lastUpdated': updateDate,
           'metadata.transactionCount': transactionCount
         }
@@ -230,7 +233,7 @@ class BankAccountService {
   async getLatestBalanceDate(accountId) {
     const latestTransaction = await this.transactionsCollection
       .findOne(
-        { assetId: accountId.toString() },
+        { assetId: accountId }, // Query with ObjectId since we now store it as ObjectId
         { sort: { date: -1 } }
       );
     
@@ -243,8 +246,9 @@ class BankAccountService {
    * @returns {Array} Array of balance history records
    */
   async getAccountBalanceHistory(accountId) {
+    const { ObjectId } = require('mongodb');
     const transactions = await this.transactionsCollection
-      .find({ assetId: accountId })
+      .find({ assetId: new ObjectId(accountId) }) // Convert string to ObjectId for query
       .sort({ date: 1 })
       .toArray();
     
