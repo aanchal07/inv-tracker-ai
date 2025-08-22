@@ -3,7 +3,7 @@
  * Part of the View layer in MVC architecture
  */
 
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 
 const Sidebar = ({ 
   isOpen,
@@ -17,6 +17,24 @@ const Sidebar = ({
   onOpenSettingsModal,
   onOpenClearDataModal
 }) => {
+  const sidebarRef = useRef(null);
+
+  // Handle click outside to close sidebar
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (isOpen && sidebarRef.current && !sidebarRef.current.contains(event.target)) {
+        onToggle();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen, onToggle]);
 
   const menuItems = [
     {
@@ -80,53 +98,30 @@ const Sidebar = ({
   const handleItemClick = (item) => {
     if (item.action) {
       item.action();
-      // Close sidebar on mobile after navigation
-      if (window.innerWidth < 768) {
-        onToggle();
-      }
+      // Close sidebar after navigation
+      onToggle();
     }
   };
 
   return (
     <>
-      {/* Mobile Overlay */}
-      {isOpen && (
-        <div 
-          className="fixed inset-0 bg-black bg-opacity-50 z-40 md:hidden"
-          onClick={onToggle}
-        />
-      )}
+
 
       {/* Sidebar */}
-      <div className={`
-        fixed top-0 left-0 h-full bg-white shadow-lg z-50 transform transition-transform duration-300 ease-in-out
-        ${isOpen ? 'translate-x-0' : '-translate-x-full'}
-        w-64 md:w-72
-      `}>
+      <div 
+        ref={sidebarRef}
+        className={`
+          fixed top-0 left-0 h-full bg-white shadow-lg z-50 transform transition-transform duration-300 ease-in-out
+          ${isOpen ? 'translate-x-0' : '-translate-x-full'}
+          w-64 md:w-72
+        `}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-blue-600 text-white">
+        <div className="flex items-center p-4 border-b border-gray-200 bg-blue-600 text-white">
           <div className="flex items-center gap-3">
             <i className="fas fa-chart-line text-xl"></i>
             <h1 className="font-bold text-lg">Investment Tracker</h1>
           </div>
-          <button 
-            onClick={onToggle}
-            className="p-2 hover:bg-blue-700 rounded-md transition-colors flex items-center justify-center"
-            title="Close Menu"
-          >
-            <svg 
-              width="16" 
-              height="16" 
-              viewBox="0 0 24 24" 
-              fill="none" 
-              stroke="currentColor" 
-              strokeWidth="2"
-              className="w-4 h-4"
-            >
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
         </div>
 
         {/* Navigation Items */}
