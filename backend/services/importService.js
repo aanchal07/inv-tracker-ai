@@ -594,6 +594,371 @@ class ImportService {
       }
     }
   }
+
+  // ==================== BANK ACCOUNT IMPORT METHODS ====================
+
+  /**
+   * Parse CSV file for Bank Account import
+   * @param {string} filePath - Path to the CSV file
+   * @returns {Object} Parsed data with validation results
+   */
+  static async parseBankAccountCSV(filePath) {
+    return new Promise((resolve, reject) => {
+      const results = [];
+      const errors = [];
+      let rowIndex = 0;
+
+      fs.createReadStream(filePath)
+        .pipe(csv())
+        .on('data', (data) => {
+          rowIndex++;
+          try {
+            // Apply transformations first
+            const transformedData = this.applyBankAccountTransformations(data);
+            // Then clean and validate the row data
+            const cleanedData = this.cleanBankAccountRowData(transformedData, rowIndex);
+            results.push(cleanedData);
+          } catch (error) {
+            errors.push({
+              row: rowIndex,
+              error: error.message,
+              data: data
+            });
+          }
+        })
+        .on('end', () => {
+          // Group by account name and validate chronological order
+          const groupedData = this.groupByAccountName(results);
+          const chronologicalErrors = this.validateChronologicalOrder(groupedData);
+          errors.push(...chronologicalErrors);
+          
+          resolve({
+            data: results,
+            groupedData: groupedData,
+            errors: errors,
+            totalRows: rowIndex
+          });
+        })
+        .on('error', (error) => {
+          reject(error);
+        });
+    });
+  }
+
+  /**
+   * Parse Excel file for Bank Account import
+   * @param {string} filePath - Path to the Excel file
+   * @returns {Object} Parsed data with validation results
+   */
+  static async parseBankAccountExcel(filePath) {
+    try {
+      const workbook = XLSX.readFile(filePath);
+      const sheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json(worksheet);
+      
+      const results = [];
+      const errors = [];
+      
+      jsonData.forEach((row, index) => {
+        const rowIndex = index + 2; // Excel row numbers start from 2 (after header)
+        try {
+          // Apply transformations first
+          const transformedData = this.applyBankAccountTransformations(row);
+          // Then clean and validate the row data
+          const cleanedData = this.cleanBankAccountRowData(transformedData, rowIndex);
+          results.push(cleanedData);
+        } catch (error) {
+          errors.push({
+            row: rowIndex,
+            error: error.message,
+            data: row
+          });
+        }
+      });
+
+      // Group by account name and validate chronological order
+      const groupedData = this.groupByAccountName(results);
+      const chronologicalErrors = this.validateChronologicalOrder(groupedData);
+      errors.push(...chronologicalErrors);
+
+      return {
+        data: results,
+        groupedData: groupedData,
+        errors: errors,
+        totalRows: jsonData.length
+      };
+    } catch (error) {
+      throw new Error(`Failed to parse Excel file: ${error.message}`);
+    }
+  }
+
+  /**
+   * Apply transformations to a single bank account row
+   * @param {Object} row - Raw row data from CSV/Excel
+   * @returns {Object} Transformed row data
+   */
+  static applyBankAccountTransformations(row) {
+    const transformedRow = { ...row };
+    
+    // Transform each field value
+    for (const [key, value] of Object.entries(row)) {
+      if (value && value.toString().trim() !== '') {
+        transformedRow[key] = this.transformBankAccountField(key, value);
+      }
+    }
+    
+    return transformedRow;
+  }
+
+  /**
+   * Transform individual bank account field
+   * @param {string} fieldName - Name of the field
+   * @param {any} value - Raw value from CSV
+   * @returns {any} Transformed value
+   */
+  static transformBankAccountField(fieldName, value) {
+    if (!value || value.toString().trim() === '') {
+      return value;
+    }
+
+    const stringValue = value.toString().trim();
+    
+    switch (fieldName) {
+      case 'Date':
+        return this.transformDate(stringValue);
+      
+      case 'Balance':
+        return this.transformCurrency(stringValue);
+      
+      case 'Account Name':
+        return this.transformAccountName(stringValue);
+      
+      default:
+        return stringValue;
+    }
+  }
+
+  /**
+   * Transform account name (normalize spacing and special characters)
+   * @param {string} accountName - Raw account name
+   * @returns {string} Cleaned account name
+   */
+  static transformAccountName(accountName) {
+    return accountName
+      .trim()
+      .replace(/\s+/g, '-') // Replace spaces with hyphens
+      .replace(/[^a-zA-Z0-9\-_]/g, '') // Remove special characters except hyphens and underscores
+      .replace(/-+/g, '-') // Replace multiple hyphens with single hyphen
+      .replace(/^-|-$/g, ''); // Remove leading/trailing hyphens
+  }
+
+  /**
+   * Clean and validate bank account row data
+   * @param {Object} row - Raw row data
+   * @param {number} rowIndex - Row number for error reporting
+   * @returns {Object} Cleaned and validated row data
+   */
+  static cleanBankAccountRowData(row, rowIndex) {
+    // Define expected columns for bank account import
+    const expectedColumns = {
+      'Account Name': { required: true, type: 'string' },
+      'Balance': { required: true, type: 'number', min: 0 },
+      'Date': { required: true, type: 'date' }
+    };
+
+    const cleanedRow = {
+      rowIndex: rowIndex,
+      type: 'Bank Account'
+    };
+
+    // Process each expected column
+    for (const [key, rules] of Object.entries(expectedColumns)) {
+      const value = row[key];
+
+      // Check required fields
+      if (rules.required && (!value || value.toString().trim() === '')) {
+        throw new Error(`Missing required field: ${key}`);
+      }
+
+      // Set default values for optional fields
+      if (!value || value.toString().trim() === '') {
+        const mappedKey = this.mapBankAccountColumnToField(key);
+        if (rules.default !== undefined) {
+          cleanedRow[mappedKey] = rules.default;
+        }
+        continue;
+      }
+
+      // Type conversion and validation
+      let processedValue;
+      switch (rules.type) {
+        case 'string':
+          processedValue = value.toString().trim();
+          break;
+
+        case 'number':
+          const numValue = parseFloat(value);
+          if (isNaN(numValue)) {
+            throw new Error(`Invalid number format for ${key}: ${value}`);
+          }
+          if (rules.min !== undefined && numValue < rules.min) {
+            throw new Error(`${key} must be at least ${rules.min}`);
+          }
+          if (rules.max !== undefined && numValue > rules.max) {
+            throw new Error(`${key} must be at most ${rules.max}`);
+          }
+          processedValue = numValue;
+          break;
+
+        case 'date':
+          const dateValue = this.parseDate(value);
+          if (!dateValue) {
+            throw new Error(`Invalid date format for ${key}: ${value}. Expected YYYY-MM-DD`);
+          }
+          processedValue = dateValue;
+          break;
+
+        default:
+          processedValue = value;
+      }
+
+      // Map column names to internal field names
+      const mappedKey = this.mapBankAccountColumnToField(key);
+      cleanedRow[mappedKey] = processedValue;
+    }
+
+    // Additional business logic validation
+    this.validateBankAccountBusinessRules(cleanedRow);
+
+    return cleanedRow;
+  }
+
+  /**
+   * Map bank account column names to internal field names
+   * @param {string} columnName - Column name from CSV
+   * @returns {string} Internal field name
+   */
+  static mapBankAccountColumnToField(columnName) {
+    const mapping = {
+      'Account Name': 'name',
+      'Balance': 'amount',
+      'Date': 'date'
+    };
+    
+    return mapping[columnName] || columnName;
+  }
+
+  /**
+   * Group bank account data by account name
+   * @param {Array} data - Array of bank account records
+   * @returns {Object} Grouped data by account name
+   */
+  static groupByAccountName(data) {
+    const grouped = {};
+    
+    data.forEach(record => {
+      const accountName = record.name;
+      if (!grouped[accountName]) {
+        grouped[accountName] = [];
+      }
+      grouped[accountName].push(record);
+    });
+
+    // Sort each account's records by date
+    for (const accountName in grouped) {
+      grouped[accountName].sort((a, b) => new Date(a.date) - new Date(b.date));
+    }
+
+    return grouped;
+  }
+
+  /**
+   * Validate chronological order for each account
+   * @param {Object} groupedData - Data grouped by account name
+   * @returns {Array} Array of chronological validation errors
+   */
+  static validateChronologicalOrder(groupedData) {
+    const errors = [];
+
+    for (const [accountName, records] of Object.entries(groupedData)) {
+      const dates = records.map(r => r.date.getTime());
+      const uniqueDates = new Set(dates);
+
+      // Check for duplicate dates within same account
+      if (dates.length !== uniqueDates.size) {
+        const duplicates = dates.filter((date, index) => dates.indexOf(date) !== index);
+        const duplicateDateStrings = [...new Set(duplicates)].map(d => new Date(d).toISOString().split('T')[0]);
+        
+        errors.push({
+          account: accountName,
+          error: `Duplicate dates found for account ${accountName}: ${duplicateDateStrings.join(', ')}`,
+          type: 'chronological_violation'
+        });
+      }
+
+      // Validate chronological order (should already be sorted, but double-check)
+      for (let i = 1; i < records.length; i++) {
+        if (records[i].date <= records[i-1].date) {
+          errors.push({
+            account: accountName,
+            error: `Date ${records[i].date.toISOString().split('T')[0]} must be after ${records[i-1].date.toISOString().split('T')[0]} for account ${accountName}`,
+            row: records[i].rowIndex,
+            type: 'chronological_violation'
+          });
+        }
+      }
+    }
+
+    return errors;
+  }
+
+  /**
+   * Validate business rules for bank account data
+   * @param {Object} row - Cleaned row data
+   */
+  static validateBankAccountBusinessRules(row) {
+    // Validate account name format
+    if (row.name && !/^[a-zA-Z0-9\-_]+$/.test(row.name)) {
+      throw new Error(`Invalid account name format: ${row.name}. Only letters, numbers, hyphens, and underscores allowed`);
+    }
+
+    // Validate balance is not negative
+    if (row.amount < 0) {
+      throw new Error(`Balance cannot be negative: ${row.amount}`);
+    }
+
+    // Validate date is not in future
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    
+    if (row.date > today) {
+      throw new Error(`Date cannot be in the future: ${row.date.toISOString().split('T')[0]}`);
+    }
+  }
+
+  /**
+   * Generate CSV template for Bank Account import
+   * @returns {string} CSV template content
+   */
+  static generateBankAccountCSVTemplate() {
+    const headers = ['Account Name', 'Balance', 'Date'];
+    const sampleData = [
+      ['HDFC-Savings-001', '50000', '2023-06-01'],
+      ['HDFC-Savings-001', '75000', '2023-07-01'],
+      ['HDFC-Savings-001', '85000', '2023-08-01'],
+      ['SBI-Current-002', '200000', '2023-06-15'],
+      ['SBI-Current-002', '180000', '2023-07-15'],
+      ['ICICI-Savings-003', '100000', '2023-06-01']
+    ];
+
+    let csvContent = headers.join(',') + '\n';
+    sampleData.forEach(row => {
+      csvContent += row.join(',') + '\n';
+    });
+
+    return csvContent;
+  }
 }
 
 module.exports = ImportService;

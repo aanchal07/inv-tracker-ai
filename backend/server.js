@@ -9,6 +9,7 @@ const path = require('path');
 const config = require('./config');
 const ImportService = require('./services/importService');
 const DataProtectionService = require('./services/dataProtectionService');
+const BankAccountService = require('./services/bankAccountService');
 
 // --- Configuration ---
 const PORT = config.PORT;
@@ -45,6 +46,9 @@ async function main() {
         // Initialize Data Protection Service
         const dataProtection = new DataProtectionService(db);
         await dataProtection.initialize();
+
+        // Initialize Bank Account Service
+        const bankAccountService = new BankAccountService(db);
 
         await configCollection.updateOne({_id: 'main-config'}, { $setOnInsert: { currency: 'USD' }}, { upsert: true });
 
@@ -567,6 +571,177 @@ async function main() {
                 console.error('Error clearing all data:', error);
                 res.status(500).json({ 
                     message: 'Failed to clear data', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // --- Bank Account Endpoints ---
+
+        // Get all bank accounts
+        app.get('/api/bank-accounts', async (req, res) => {
+            try {
+                const accounts = await bankAccountService.getAllBankAccounts();
+                res.json(accounts);
+            } catch (error) {
+                console.error('Error fetching bank accounts:', error);
+                res.status(500).json({ 
+                    message: 'Failed to fetch bank accounts', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Get bank account statistics
+        app.get('/api/bank-accounts/statistics', async (req, res) => {
+            try {
+                const stats = await bankAccountService.getBankAccountStatistics();
+                res.json(stats);
+            } catch (error) {
+                console.error('Error fetching bank account statistics:', error);
+                res.status(500).json({ 
+                    message: 'Failed to fetch statistics', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Get bank account balance history
+        app.get('/api/bank-accounts/:id/history', async (req, res) => {
+            try {
+                const { id } = req.params;
+                const history = await bankAccountService.getAccountBalanceHistory(id);
+                res.json({ history });
+            } catch (error) {
+                console.error('Error fetching balance history:', error);
+                res.status(500).json({ 
+                    message: 'Failed to fetch balance history', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Bank account import preview
+        app.post('/api/bank-accounts/import/preview', upload.single('file'), async (req, res) => {
+            let filePath = null;
+            try {
+                if (!req.file) {
+                    return res.status(400).json({ message: 'No file uploaded' });
+                }
+
+                filePath = req.file.path;
+                const fileExtension = path.extname(req.file.originalname).toLowerCase();
+                
+                let result;
+                if (fileExtension === '.csv') {
+                    result = await ImportService.parseBankAccountCSV(filePath);
+                } else if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+                    result = await ImportService.parseBankAccountExcel(filePath);
+                } else {
+                    return res.status(400).json({ message: 'Unsupported file format. Please use CSV or Excel files.' });
+                }
+
+                res.json({
+                    message: 'File parsed successfully',
+                    data: result.data,
+                    groupedData: result.groupedData,
+                    errors: result.errors,
+                    totalRows: result.totalRows,
+                    validRows: result.data.length,
+                    invalidRows: result.errors.filter(e => e.type !== 'chronological_violation').length,
+                    chronologicalErrors: result.errors.filter(e => e.type === 'chronological_violation').length
+                });
+            } catch (error) {
+                console.error('Error parsing bank account file:', error);
+                res.status(500).json({ 
+                    message: 'Failed to parse file', 
+                    error: error.message 
+                });
+            } finally {
+                // Clean up uploaded file
+                if (filePath) {
+                    ImportService.cleanupUploadedFile(filePath);
+                }
+            }
+        });
+
+        // Bank account bulk import
+        app.post('/api/bank-accounts/bulk-import', upload.single('file'), async (req, res) => {
+            let filePath = null;
+            try {
+                if (!req.file) {
+                    return res.status(400).json({ message: 'No file uploaded' });
+                }
+
+                filePath = req.file.path;
+                const fileExtension = path.extname(req.file.originalname).toLowerCase();
+                
+                // Parse the file
+                let parseResult;
+                if (fileExtension === '.csv') {
+                    parseResult = await ImportService.parseBankAccountCSV(filePath);
+                } else if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+                    parseResult = await ImportService.parseBankAccountExcel(filePath);
+                } else {
+                    return res.status(400).json({ message: 'Unsupported file format. Please use CSV or Excel files.' });
+                }
+
+                // Check for parsing errors
+                if (parseResult.errors.length > 0) {
+                    return res.status(400).json({
+                        message: 'File contains validation errors',
+                        errors: parseResult.errors,
+                        totalRows: parseResult.totalRows,
+                        validRows: parseResult.data.length,
+                        invalidRows: parseResult.errors.length
+                    });
+                }
+
+                // Process the bank account import
+                const importResult = await bankAccountService.processBankAccountImport(parseResult.groupedData);
+
+                res.json({
+                    message: 'Bank account import completed',
+                    summary: {
+                        totalRows: parseResult.totalRows,
+                        accountsProcessed: importResult.summary.accountsProcessed,
+                        accountsCreated: importResult.summary.accountsCreated,
+                        accountsUpdated: importResult.summary.accountsUpdated,
+                        transactionsCreated: importResult.summary.transactionsCreated,
+                        successful: importResult.successful.length,
+                        failed: importResult.failed.length
+                    },
+                    results: {
+                        successful: importResult.successful,
+                        failed: importResult.failed
+                    }
+                });
+
+            } catch (error) {
+                console.error('Error importing bank accounts:', error);
+                res.status(500).json({ 
+                    message: 'Failed to import bank accounts', 
+                    error: error.message 
+                });
+            } finally {
+                // Clean up uploaded file
+                if (filePath) {
+                    ImportService.cleanupUploadedFile(filePath);
+                }
+            }
+        });
+
+        // Get bank account CSV template
+        app.get('/api/bank-accounts/template', (req, res) => {
+            try {
+                const template = ImportService.generateBankAccountCSVTemplate();
+                res.setHeader('Content-Type', 'text/csv');
+                res.setHeader('Content-Disposition', 'attachment; filename="bank_accounts_template.csv"');
+                res.send(template);
+            } catch (error) {
+                console.error('Error generating bank account template:', error);
+                res.status(500).json({ 
+                    message: 'Failed to generate template', 
                     error: error.message 
                 });
             }

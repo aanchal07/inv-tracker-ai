@@ -26,6 +26,7 @@ import ChartComponent from './views/components/ChartComponent.jsx';
 import DistributionChart from './views/components/DistributionChart.jsx';
 import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
 import BulkImportPage from './views/pages/BulkImportPage.jsx';
+import BankAccountImportPage from './views/pages/BankAccountImportPage.jsx';
 import ClearDataModal from './views/components/ClearDataModal.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
 import TransactionForm from './views/forms/TransactionForm.jsx';
@@ -66,7 +67,7 @@ function App() {
   } = useAppController();
 
   // View state management
-  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'asset-detail'
+  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'bank-account-import', 'asset-detail'
   const [isClearDataModalOpen, setIsClearDataModalOpen] = React.useState(false);
 
   // Initialize app on mount
@@ -148,6 +149,11 @@ function App() {
   const handleDataCleared = async (result) => {
     console.log('Data cleared successfully:', result);
     await controller.refreshData(); // Refresh data to show empty state
+  };
+
+  const handleBankAccountImportComplete = async (result) => {
+    console.log('Bank account import completed successfully:', result);
+    await controller.refreshData(); // Refresh data to show imported accounts
   };
 
   const handleAssetSubmit = async (formData) => {
@@ -370,6 +376,12 @@ function App() {
             onBack={() => setCurrentView('dashboard')}
             onImportComplete={handleImportComplete}
           />
+        ) : currentView === 'bank-account-import' ? (
+          // Bank Account Import Page
+          <BankAccountImportPage 
+            onNavigateBack={() => setCurrentView('dashboard')}
+            onImportComplete={handleBankAccountImportComplete}
+          />
         ) : (
           // Dashboard Page
           <DashboardView 
@@ -380,6 +392,7 @@ function App() {
             onOpenSettings={() => controller.openSettingsModal()}
             onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
             onNavigateToImport={() => setCurrentView('bulk-import')}
+            onNavigateToBankAccountImport={() => setCurrentView('bank-account-import')}
             onOpenClearDataModal={handleOpenClearDataModal}
             onAssetClick={handleAssetClick}
             onAddTransaction={handleAddTransaction}
@@ -412,6 +425,7 @@ const DashboardView = ({
   onOpenSettings,
   onNavigateToCapitalGains,
   onNavigateToImport,
+  onNavigateToBankAccountImport,
   onOpenClearDataModal,
   onAssetClick,
   onAddTransaction,
@@ -444,7 +458,13 @@ const DashboardView = ({
               onClick={onNavigateToImport}
               className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
             >
-              <i className="fas fa-upload mr-2"></i>Import Data
+              <i className="fas fa-upload mr-2"></i>Import FDs
+            </button>
+            <button 
+              onClick={onNavigateToBankAccountImport}
+              className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
+            >
+              <i className="fas fa-university mr-2"></i>Import Bank Accounts
             </button>
           </div>
         </div>
