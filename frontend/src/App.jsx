@@ -25,6 +25,8 @@ import TransactionLog from './views/components/TransactionLog.jsx';
 import ChartComponent from './views/components/ChartComponent.jsx';
 import DistributionChart from './views/components/DistributionChart.jsx';
 import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
+import BulkImportPage from './views/pages/BulkImportPage.jsx';
+import ClearDataModal from './views/components/ClearDataModal.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
 import TransactionForm from './views/forms/TransactionForm.jsx';
 
@@ -64,7 +66,8 @@ function App() {
   } = useAppController();
 
   // View state management
-  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'asset-detail'
+  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'asset-detail'
+  const [isClearDataModalOpen, setIsClearDataModalOpen] = React.useState(false);
 
   // Initialize app on mount
   useEffect(() => {
@@ -125,6 +128,26 @@ function App() {
     };
     
     controller.openConfirmModal(deleteAction, 'This will permanently delete the transaction and reverse its effect on the asset value. This action cannot be undone!');
+  };
+
+  // Handle bulk import completion
+  const handleImportComplete = async (importResult) => {
+    console.log('Bulk import completed:', importResult);
+    await controller.refreshData(); // Refresh data to show new assets
+  };
+
+  // Handle clear data modal
+  const handleOpenClearDataModal = () => {
+    setIsClearDataModalOpen(true);
+  };
+
+  const handleCloseClearDataModal = () => {
+    setIsClearDataModalOpen(false);
+  };
+
+  const handleDataCleared = async (result) => {
+    console.log('Data cleared successfully:', result);
+    await controller.refreshData(); // Refresh data to show empty state
   };
 
   const handleAssetSubmit = async (formData) => {
@@ -314,6 +337,12 @@ function App() {
           </div>
         </Modal>
 
+        <ClearDataModal
+          isOpen={isClearDataModalOpen}
+          onClose={handleCloseClearDataModal}
+          onDataCleared={handleDataCleared}
+        />
+
         {/* Main Content */}
         {selectedAssetId ? (
           // Asset Detail Page
@@ -335,6 +364,12 @@ function App() {
             config={config}
             onBack={() => setCurrentView('dashboard')}
           />
+        ) : currentView === 'bulk-import' ? (
+          // Bulk Import Page
+          <BulkImportPage 
+            onBack={() => setCurrentView('dashboard')}
+            onImportComplete={handleImportComplete}
+          />
         ) : (
           // Dashboard Page
           <DashboardView 
@@ -344,6 +379,8 @@ function App() {
             onAddAsset={handleAddAsset}
             onOpenSettings={() => controller.openSettingsModal()}
             onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
+            onNavigateToImport={() => setCurrentView('bulk-import')}
+            onOpenClearDataModal={handleOpenClearDataModal}
             onAssetClick={handleAssetClick}
             onAddTransaction={handleAddTransaction}
             onEditAsset={handleEditAsset}
@@ -374,6 +411,8 @@ const DashboardView = ({
   onAddAsset, 
   onOpenSettings,
   onNavigateToCapitalGains,
+  onNavigateToImport,
+  onOpenClearDataModal,
   onAssetClick,
   onAddTransaction,
   onEditAsset,
@@ -401,6 +440,12 @@ const DashboardView = ({
             >
               <i className="fas fa-chart-bar mr-2"></i>Capital Gains
             </button>
+            <button 
+              onClick={onNavigateToImport}
+              className="px-4 py-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-lg font-medium transition-colors"
+            >
+              <i className="fas fa-upload mr-2"></i>Import Data
+            </button>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -415,6 +460,12 @@ const DashboardView = ({
             className="btn btn-secondary flex items-center gap-2"
           >
             <i className="fas fa-cog"></i><span>Settings</span>
+          </button>
+          <button 
+            onClick={onOpenClearDataModal} 
+            className="btn btn-danger flex items-center gap-2"
+          >
+            <i className="fas fa-trash-alt"></i><span>Clear All Data</span>
           </button>
         </div>
       </div>

@@ -2,12 +2,24 @@ const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
 const { MongoClient, ObjectId } = require('mongodb');
+const multer = require('multer');
+const path = require('path');
 
 // --- Configuration ---
 const PORT = 3000;
 const MONGODB_URI = "mongodb://127.0.0.1:27017";
 const DB_NAME = 'investment-tracker';
 
+// Import services
+const ImportService = require('./services/importService');
+
+// Configure multer for file uploads
+const upload = multer({
+    dest: 'uploads/',
+    limits: {
+        fileSize: 10 * 1024 * 1024 // 10MB limit
+    }
+});
 
 // --- Helper to convert MongoDB's _id to a frontend-friendly id ---
 const transformId = (doc) => {
@@ -360,6 +372,191 @@ async function main() {
                 await configCollection.updateOne({_id: 'main-config'}, { $set: { currency } });
             }
             res.json({ currency });
+        });
+
+        // --- Bulk Import Endpoints ---
+        
+        // Download CSV template
+        app.get('/api/import/template', (req, res) => {
+            try {
+                const csvTemplate = ImportService.generateCSVTemplate();
+                res.setHeader('Content-Type', 'text/csv');
+                res.setHeader('Content-Disposition', 'attachment; filename="fd_import_template.csv"');
+                res.send(csvTemplate);
+            } catch (error) {
+                console.error('Error generating CSV template:', error);
+                res.status(500).json({ message: 'Failed to generate template' });
+            }
+        });
+
+        // Bulk import FD assets
+        app.post('/api/assets/bulk-import', upload.single('file'), async (req, res) => {
+            try {
+                if (!req.file) {
+                    return res.status(400).json({ message: 'No file uploaded' });
+                }
+
+                // Validate file
+                const fileValidation = ImportService.validateFile(req.file);
+                if (!fileValidation.isValid) {
+                    return res.status(400).json({ 
+                        message: 'Invalid file', 
+                        errors: fileValidation.errors 
+                    });
+                }
+
+                // Process the file
+                const parseResult = await ImportService.processFile(req.file.path, req.file.originalname);
+                
+                if (parseResult.errors.length > 0 && parseResult.data.length === 0) {
+                    return res.status(400).json({
+                        message: 'File contains only invalid data',
+                        parseErrors: parseResult.errors,
+                        totalRows: parseResult.totalRows
+                    });
+                }
+
+                // Process valid rows - create assets and transactions
+                const results = {
+                    successful: [],
+                    failed: [],
+                    parseErrors: parseResult.errors
+                };
+
+                for (const row of parseResult.data) {
+                    try {
+                        // Create the asset
+                        const creationDate = row.date || new Date();
+                        const newAsset = {
+                            name: row.name,
+                            type: 'Fixed Deposit',
+                            currentValue: row.amount,
+                            createdAt: creationDate,
+                            metadata: {
+                                interestRate: row.interestRate,
+                                maturityDate: row.maturityDate,
+                                status: row.status || 'Active'
+                            },
+                            status: 'Active' // Asset status (different from FD status)
+                        };
+
+                        const assetResult = await assetsCollection.insertOne(newAsset);
+                        
+                        // Create initial transaction
+                        await transactionsCollection.insertOne({
+                            assetId: assetResult.insertedId,
+                            type: 'Credit',
+                            amount: row.amount,
+                            date: creationDate,
+                            description: 'Initial investment (Bulk Import)'
+                        });
+
+                        results.successful.push({
+                            row: row.rowIndex,
+                            assetId: assetResult.insertedId.toHexString(),
+                            name: row.name,
+                            amount: row.amount
+                        });
+
+                    } catch (error) {
+                        results.failed.push({
+                            row: row.rowIndex,
+                            error: error.message,
+                            data: row
+                        });
+                    }
+                }
+
+                res.status(200).json({
+                    message: 'Bulk import completed',
+                    summary: {
+                        totalRows: parseResult.totalRows,
+                        successful: results.successful.length,
+                        failed: results.failed.length + parseResult.errors.length,
+                        parseErrors: parseResult.errors.length
+                    },
+                    results: results
+                });
+
+            } catch (error) {
+                console.error('Error during bulk import:', error);
+                res.status(500).json({ 
+                    message: 'Import failed', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Preview import file (parse without saving)
+        app.post('/api/import/preview', upload.single('file'), async (req, res) => {
+            try {
+                if (!req.file) {
+                    return res.status(400).json({ message: 'No file uploaded' });
+                }
+
+                // Validate file
+                const fileValidation = ImportService.validateFile(req.file);
+                if (!fileValidation.isValid) {
+                    return res.status(400).json({ 
+                        message: 'Invalid file', 
+                        errors: fileValidation.errors 
+                    });
+                }
+
+                // Process the file for preview
+                const parseResult = await ImportService.processFile(req.file.path, req.file.originalname);
+                
+                res.status(200).json({
+                    message: 'File parsed successfully',
+                    data: parseResult.data,
+                    errors: parseResult.errors,
+                    totalRows: parseResult.totalRows,
+                    validRows: parseResult.data.length,
+                    invalidRows: parseResult.errors.length
+                });
+
+            } catch (error) {
+                console.error('Error during import preview:', error);
+                res.status(500).json({ 
+                    message: 'Preview failed', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Clear all data endpoint
+        app.delete('/api/clear-all-data', async (req, res) => {
+            try {
+                // Delete all assets
+                const deletedAssets = await assetsCollection.deleteMany({});
+                
+                // Delete all transactions
+                const deletedTransactions = await transactionsCollection.deleteMany({});
+                
+                // Reset config to default
+                await configCollection.updateOne(
+                    {_id: 'main-config'}, 
+                    { $set: { currency: 'USD' }}, 
+                    { upsert: true }
+                );
+
+                console.log(`Cleared all data: ${deletedAssets.deletedCount} assets, ${deletedTransactions.deletedCount} transactions`);
+
+                res.status(200).json({
+                    message: 'All data cleared successfully',
+                    summary: {
+                        deletedAssets: deletedAssets.deletedCount,
+                        deletedTransactions: deletedTransactions.deletedCount
+                    }
+                });
+
+            } catch (error) {
+                console.error('Error clearing all data:', error);
+                res.status(500).json({ 
+                    message: 'Failed to clear data', 
+                    error: error.message 
+                });
+            }
         });
 
         app.listen(PORT, () => {

@@ -1,0 +1,5 @@
+ID,Start date,Maturity Date,ROI,Maturity Amount,Investment amount,Status
+KOTAK-ID1,"Oct 12, 2023","Nov 21, 2024",7.20%,"₹1,144,900.00","₹1,059,783.00",0
+KOTAK-ID2,"Oct 16, 2023","Nov 22, 2024",7.20%,"₹401,534.00","₹372,120.00",0
+HDFC-FD1,"Jan 15, 2024","Dec 31, 2026",6.50%,"₹115,000.00","₹100,000.00",1
+SBI-FD1,"Feb 1, 2024","Jun 30, 2027",8.20%,"","₹750,000.00",1
