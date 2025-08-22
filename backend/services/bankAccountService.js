@@ -136,12 +136,7 @@ class BankAccountService {
       currentValue: initialRecord.amount, // For frontend compatibility
       createdAt: initialRecord.date, // For frontend compatibility
       status: 'Active',
-      metadata: {
-        accountType: 'Generic',
-        isTestData: false,
-        lastUpdated: initialRecord.date,
-        transactionCount: 1
-      }
+      metadata: {}
     };
 
     const result = await this.assetsCollection.insertOne(bankAccount);
@@ -208,18 +203,12 @@ class BankAccountService {
    * @param {Date} updateDate - Date of the update
    */
   async updateAccountCurrentBalance(accountId, newBalance, updateDate) {
-    const transactionCount = await this.transactionsCollection.countDocuments({
-      assetId: accountId // Query with ObjectId since we now store it as ObjectId
-    });
-
     await this.assetsCollection.updateOne(
       { _id: accountId },
       {
         $set: {
           amount: newBalance,
-          currentValue: newBalance, // For frontend compatibility
-          'metadata.lastUpdated': updateDate,
-          'metadata.transactionCount': transactionCount
+          currentValue: newBalance // For frontend compatibility
         }
       }
     );
@@ -287,8 +276,6 @@ class BankAccountService {
       id: account._id.toString(),
       name: account.name,
       currentBalance: account.amount,
-      lastUpdated: account.metadata?.lastUpdated || account.date,
-      transactionCount: account.metadata?.transactionCount || 0,
       status: account.status,
       createdDate: account.date
     }));

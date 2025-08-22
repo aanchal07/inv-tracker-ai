@@ -11,10 +11,10 @@ const AssetForm = ({
   onSubmit, 
   onCancel 
 }) => {
-  const [assetType, setAssetType] = useState('Bank');
+  const [assetType, setAssetType] = useState('Bank Account');
   const [formData, setFormData] = useState({
     name: '',
-    type: 'Bank',
+    type: 'Bank Account',
     amount: '',
     date: new Date().toISOString().split('T')[0],
     metadata: {}
@@ -28,7 +28,7 @@ const AssetForm = ({
       setAssetType(asset.type);
       setFormData({
         name: asset.name || '',
-        type: asset.type || 'Bank',
+        type: asset.type || 'Bank Account',
         amount: asset.currentValue || '',
         date: asset.createdAt ? new Date(asset.createdAt).toISOString().split('T')[0] : '',
         metadata: asset.metadata || {}
@@ -269,7 +269,7 @@ const AssetForm = ({
           onChange={handleTypeChange}
           required
         >
-          {['Bank', 'Stock', 'Mutual Fund', 'Fixed Deposit'].map(type => (
+          {['Bank Account', 'Stock', 'Mutual Fund', 'Fixed Deposit'].map(type => (
             <option key={type} value={type}>
               {type.replace(/([A-Z])/g, ' $1').trim()}
             </option>
