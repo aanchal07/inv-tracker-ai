@@ -16,12 +16,17 @@ const BankAccountImportPage = ({ onNavigateBack, onImportComplete }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const handleFileSelect = (file) => {
+  const handleFileSelect = async (file) => {
     setSelectedFile(file);
     setError(null);
+    
+    // Auto-preview the file like FD import
+    await handlePreview(file);
   };
 
-  const handlePreview = async (file) => {
+  const handlePreview = async (file = selectedFile) => {
+    if (!file) return;
+    
     setIsLoading(true);
     setError(null);
     

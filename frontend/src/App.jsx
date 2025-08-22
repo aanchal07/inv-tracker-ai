@@ -255,10 +255,11 @@ function App() {
             transition: background-color 0.2s; 
             box-shadow: 0 1px 3px 0 rgba(0,0,0,0.1);
           }
-          .btn:hover { filter: brightness(1.1); }
+          .btn:hover:not(.btn-disabled) { filter: brightness(1.1); }
           .btn-primary { background-color: #2563eb; }
           .btn-secondary { background-color: #6b7280; color: white; }
           .btn-danger { background-color: #dc2626; }
+          .btn-disabled { background-color: #d1d5db; color: #6b7280; cursor: not-allowed; }
         `}</style>
 
         {/* Modals */}

@@ -10,6 +10,7 @@ const ClearDataModal = ({ isOpen, onClose, onDataCleared }) => {
   const [currentStep, setCurrentStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState('');
 
   // Reset modal state when opened/closed
   React.useEffect(() => {
@@ -17,6 +18,7 @@ const ClearDataModal = ({ isOpen, onClose, onDataCleared }) => {
       setCurrentStep(1);
       setLoading(false);
       setError(null);
+      setDeleteConfirmation('');
     }
   }, [isOpen]);
 
@@ -150,15 +152,10 @@ const ClearDataModal = ({ isOpen, onClose, onDataCleared }) => {
               <h4 className="font-medium text-red-800 mb-2">Type "DELETE" to confirm:</h4>
               <input
                 type="text"
-                id="deleteConfirmation"
                 placeholder="Type DELETE here"
+                value={deleteConfirmation}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500"
-                onChange={(e) => {
-                  const confirmButton = document.getElementById('confirmDeleteButton');
-                  if (confirmButton) {
-                    confirmButton.disabled = e.target.value !== 'DELETE';
-                  }
-                }}
+                onChange={(e) => setDeleteConfirmation(e.target.value)}
               />
             </div>
             <p className="text-sm text-gray-500 mb-6">
@@ -172,9 +169,8 @@ const ClearDataModal = ({ isOpen, onClose, onDataCleared }) => {
                 Go Back
               </button>
               <button
-                id="confirmDeleteButton"
                 onClick={handleClearData}
-                disabled={true}
+                disabled={deleteConfirmation !== 'DELETE' || loading}
                 className="btn btn-danger disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (

@@ -261,14 +261,28 @@ class BankAccountModel {
     }
 
     const accountNames = [...new Set(data.map(r => r.name))];
-    const balances = data.map(r => r.amount);
     const dates = data.map(r => new Date(r.date));
+    
+    // Get latest balance per account (not sum of all balances)
+    const latestBalancePerAccount = {};
+    data.forEach(record => {
+      const accountName = record.name;
+      const recordDate = new Date(record.date);
+      
+      if (!latestBalancePerAccount[accountName] || 
+          recordDate > new Date(latestBalancePerAccount[accountName].date)) {
+        latestBalancePerAccount[accountName] = record;
+      }
+    });
+    
+    const latestBalances = Object.values(latestBalancePerAccount).map(r => r.amount);
+    const totalBalance = latestBalances.reduce((sum, bal) => sum + bal, 0);
     
     return {
       totalRecords: data.length,
       accountCount: accountNames.length,
-      totalBalance: balances.reduce((sum, bal) => sum + bal, 0),
-      averageBalance: balances.reduce((sum, bal) => sum + bal, 0) / balances.length,
+      totalBalance: totalBalance,
+      averageBalance: latestBalances.length > 0 ? totalBalance / latestBalances.length : 0,
       dateRange: {
         earliest: new Date(Math.min(...dates)),
         latest: new Date(Math.max(...dates))

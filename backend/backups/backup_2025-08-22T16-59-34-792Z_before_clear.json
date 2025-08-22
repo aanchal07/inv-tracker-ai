@@ -1,0 +1,141 @@
+{
+  "metadata": {
+    "timestamp": "2025-08-22T16:59:34.797Z",
+    "reason": "before_clear",
+    "version": "1.0",
+    "collections": [
+      "assets",
+      "transactions",
+      "config"
+    ]
+  },
+  "data": {
+    "assets": [
+      {
+        "_id": "68a8a1c84368a2809db9daa0",
+        "name": "HDFC-Savings-001",
+        "type": "Bank Account",
+        "date": "2023-06-01T00:00:00.000Z",
+        "amount": 85000,
+        "currentValue": 85000,
+        "createdAt": "2023-06-01T00:00:00.000Z",
+        "status": "Active",
+        "metadata": {}
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa4",
+        "name": "SBI-Current-002",
+        "type": "Bank Account",
+        "date": "2023-06-15T00:00:00.000Z",
+        "amount": 180000,
+        "currentValue": 180000,
+        "createdAt": "2023-06-15T00:00:00.000Z",
+        "status": "Active",
+        "metadata": {}
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa7",
+        "name": "ICICI-Savings-003",
+        "type": "Bank Account",
+        "date": "2023-06-01T00:00:00.000Z",
+        "amount": 100000,
+        "currentValue": 100000,
+        "createdAt": "2023-06-01T00:00:00.000Z",
+        "status": "Active",
+        "metadata": {}
+      }
+    ],
+    "transactions": [
+      {
+        "_id": "68a8a1c84368a2809db9daa1",
+        "assetId": "68a8a1c84368a2809db9daa0",
+        "type": "Credit",
+        "amount": 50000,
+        "date": "2023-06-01T00:00:00.000Z",
+        "description": "Initial investment",
+        "metadata": {
+          "isImported": true,
+          "importType": "bank_account",
+          "balanceUpdate": true
+        }
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa2",
+        "assetId": "68a8a1c84368a2809db9daa0",
+        "type": "Update",
+        "amount": 75000,
+        "previousAmount": 50000,
+        "date": "2023-07-01T00:00:00.000Z",
+        "description": "Balance update: 50000 → 75000",
+        "metadata": {
+          "isImported": true,
+          "importType": "bank_account",
+          "balanceUpdate": true,
+          "balanceChange": 25000
+        }
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa3",
+        "assetId": "68a8a1c84368a2809db9daa0",
+        "type": "Update",
+        "amount": 85000,
+        "previousAmount": 75000,
+        "date": "2023-08-01T00:00:00.000Z",
+        "description": "Balance update: 75000 → 85000",
+        "metadata": {
+          "isImported": true,
+          "importType": "bank_account",
+          "balanceUpdate": true,
+          "balanceChange": 10000
+        }
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa5",
+        "assetId": "68a8a1c84368a2809db9daa4",
+        "type": "Credit",
+        "amount": 200000,
+        "date": "2023-06-15T00:00:00.000Z",
+        "description": "Initial investment",
+        "metadata": {
+          "isImported": true,
+          "importType": "bank_account",
+          "balanceUpdate": true
+        }
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa6",
+        "assetId": "68a8a1c84368a2809db9daa4",
+        "type": "Update",
+        "amount": 180000,
+        "previousAmount": 200000,
+        "date": "2023-07-15T00:00:00.000Z",
+        "description": "Balance update: 200000 → 180000",
+        "metadata": {
+          "isImported": true,
+          "importType": "bank_account",
+          "balanceUpdate": true,
+          "balanceChange": -20000
+        }
+      },
+      {
+        "_id": "68a8a1c84368a2809db9daa8",
+        "assetId": "68a8a1c84368a2809db9daa7",
+        "type": "Credit",
+        "amount": 100000,
+        "date": "2023-06-01T00:00:00.000Z",
+        "description": "Initial investment",
+        "metadata": {
+          "isImported": true,
+          "importType": "bank_account",
+          "balanceUpdate": true
+        }
+      }
+    ],
+    "config": [
+      {
+        "_id": "main-config",
+        "currency": "USD"
+      }
+    ]
+  }
+}
