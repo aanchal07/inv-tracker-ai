@@ -5,13 +5,15 @@ const { MongoClient, ObjectId } = require('mongodb');
 const multer = require('multer');
 const path = require('path');
 
-// --- Configuration ---
-const PORT = 3000;
-const MONGODB_URI = "mongodb://127.0.0.1:27017";
-const DB_NAME = 'investment-tracker';
-
-// Import services
+// Import configuration and services
+const config = require('./config');
 const ImportService = require('./services/importService');
+const DataProtectionService = require('./services/dataProtectionService');
+
+// --- Configuration ---
+const PORT = config.PORT;
+const MONGODB_URI = config.database.url;
+const DB_NAME = config.database.name;
 
 // Configure multer for file uploads
 const upload = multer({
@@ -39,6 +41,10 @@ async function main() {
         const assetsCollection = db.collection('assets');
         const transactionsCollection = db.collection('transactions');
         const configCollection = db.collection('config');
+
+        // Initialize Data Protection Service
+        const dataProtection = new DataProtectionService(db);
+        await dataProtection.initialize();
 
         await configCollection.updateOne({_id: 'main-config'}, { $setOnInsert: { currency: 'USD' }}, { upsert: true });
 
@@ -527,6 +533,13 @@ async function main() {
         // Clear all data endpoint
         app.delete('/api/clear-all-data', async (req, res) => {
             try {
+                // Check if operation is allowed (with data protection)
+                const assetCount = await assetsCollection.countDocuments({});
+                const transactionCount = await transactionsCollection.countDocuments({});
+                const totalCount = assetCount + transactionCount;
+                
+                await dataProtection.checkDestructiveOperation('clear', totalCount);
+                
                 // Delete all assets
                 const deletedAssets = await assetsCollection.deleteMany({});
                 
@@ -559,8 +572,152 @@ async function main() {
             }
         });
 
+        // --- Data Protection & Testing Endpoints ---
+        
+        // Create backup
+        app.post('/api/backup/create', async (req, res) => {
+            try {
+                const { reason = 'manual' } = req.body;
+                const filename = await dataProtection.createBackup(reason);
+                res.json({ 
+                    message: 'Backup created successfully',
+                    filename 
+                });
+            } catch (error) {
+                console.error('Error creating backup:', error);
+                res.status(500).json({ 
+                    message: 'Failed to create backup', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // List backups
+        app.get('/api/backup/list', async (req, res) => {
+            try {
+                const backups = await dataProtection.listBackups();
+                res.json({ backups });
+            } catch (error) {
+                console.error('Error listing backups:', error);
+                res.status(500).json({ 
+                    message: 'Failed to list backups', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Restore from backup
+        app.post('/api/backup/restore', async (req, res) => {
+            try {
+                const { filename } = req.body;
+                if (!filename) {
+                    return res.status(400).json({ message: 'Filename is required' });
+                }
+                
+                const summary = await dataProtection.restoreFromBackup(filename);
+                res.json({ 
+                    message: 'Data restored successfully',
+                    summary 
+                });
+            } catch (error) {
+                console.error('Error restoring backup:', error);
+                res.status(500).json({ 
+                    message: 'Failed to restore backup', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Switch to test mode
+        app.post('/api/test-mode/activate', async (req, res) => {
+            try {
+                if (config.isProduction()) {
+                    return res.status(403).json({ 
+                        message: 'Test mode not available in production' 
+                    });
+                }
+                
+                const testData = await dataProtection.switchToTestMode();
+                res.json({ 
+                    message: 'Test mode activated',
+                    testData: {
+                        assets: testData.assets.length,
+                        transactions: testData.transactions.length
+                    }
+                });
+            } catch (error) {
+                console.error('Error activating test mode:', error);
+                res.status(500).json({ 
+                    message: 'Failed to activate test mode', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Generate test data
+        app.post('/api/test-data/generate', async (req, res) => {
+            try {
+                const testData = await dataProtection.generateTestData();
+                
+                // Insert test data
+                await assetsCollection.insertMany(testData.assets);
+                await transactionsCollection.insertMany(testData.transactions);
+                
+                res.json({ 
+                    message: 'Test data generated successfully',
+                    generated: {
+                        assets: testData.assets.length,
+                        transactions: testData.transactions.length
+                    }
+                });
+            } catch (error) {
+                console.error('Error generating test data:', error);
+                res.status(500).json({ 
+                    message: 'Failed to generate test data', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Clean up test data
+        app.delete('/api/test-data/cleanup', async (req, res) => {
+            try {
+                const summary = await dataProtection.cleanupTestData();
+                res.json({ 
+                    message: 'Test data cleaned up successfully',
+                    summary 
+                });
+            } catch (error) {
+                console.error('Error cleaning up test data:', error);
+                res.status(500).json({ 
+                    message: 'Failed to clean up test data', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // Get environment info
+        app.get('/api/environment', (req, res) => {
+            res.json({
+                environment: config.NODE_ENV,
+                database: config.database.name,
+                dataProtection: {
+                    enabled: config.dataProtection.enabled,
+                    features: [
+                        'backup_restore',
+                        'test_data_generation',
+                        'rate_limiting',
+                        'automatic_backups'
+                    ]
+                }
+            });
+        });
+
         app.listen(PORT, () => {
             console.log(`Backend server is running on http://localhost:${PORT}`);
+            console.log(`Environment: ${config.NODE_ENV}`);
+            console.log(`Database: ${config.database.name}`);
+            console.log(`Data Protection: ${config.dataProtection.enabled ? 'ENABLED' : 'DISABLED'}`);
         });
 
     } catch (err) {
