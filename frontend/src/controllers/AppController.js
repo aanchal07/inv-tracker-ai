@@ -3,7 +3,7 @@
  * Part of the Controller layer in MVC architecture
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import AssetModel from '../models/AssetModel.js';
 import ConfigModel from '../models/ConfigModel.js';
 
@@ -213,7 +213,7 @@ const appController = new AppController();
 export const useAppController = () => {
   const [state, setState] = useState(appController.getState());
 
-  useState(() => {
+  useEffect(() => {
     return appController.subscribe(setState);
   }, []);
 

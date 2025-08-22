@@ -173,7 +173,7 @@ class BankAccountModel {
           issues.push({
             type: 'large_balance_change',
             account: accountName,
-            message: `Large balance change detected: ${prev.toLocaleString()} → ${curr.toLocaleString()} (${percentChange.toFixed(1)}% change)`,
+            message: `Large balance change detected: ${prev.toLocaleString('en-IN')} → ${curr.toLocaleString('en-IN')} (${percentChange.toFixed(1)}% change)`,
             severity: 'warning'
           });
         }

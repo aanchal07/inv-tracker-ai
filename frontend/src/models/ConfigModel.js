@@ -58,7 +58,11 @@ class ConfigModel {
    */
   static formatCurrency(value, currency = 'USD') {
     if (typeof value !== 'number') value = 0;
-    return new Intl.NumberFormat('en-US', { 
+    
+    // Use appropriate locale for currency formatting
+    const locale = currency === 'INR' ? 'en-IN' : 'en-US';
+    
+    return new Intl.NumberFormat(locale, { 
       style: 'currency', 
       currency: currency 
     }).format(value);
