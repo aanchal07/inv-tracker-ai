@@ -28,6 +28,7 @@ import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
 import BulkImportPage from './views/pages/BulkImportPage.jsx';
 import BankAccountImportPage from './views/pages/BankAccountImportPage.jsx';
 import StockImportPage from './views/pages/StockImportPage.jsx';
+import AssetGroupsPage from './views/pages/AssetGroupsPage.jsx';
 import ClearDataModal from './views/components/ClearDataModal.jsx';
 import Sidebar from './views/components/Sidebar.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
@@ -69,7 +70,7 @@ function App() {
   } = useAppController();
 
   // View state management
-  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'bank-account-import', 'stock-import', 'asset-detail'
+  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'asset-groups', 'bulk-import', 'bank-account-import', 'stock-import', 'asset-detail'
   const [isClearDataModalOpen, setIsClearDataModalOpen] = React.useState(false);
   
   // Sidebar state
@@ -265,6 +266,7 @@ function App() {
         currentView={currentView}
         onNavigateToDashboard={() => setCurrentView('dashboard')}
         onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
+        onNavigateToAssetGroups={() => setCurrentView('asset-groups')}
         onNavigateToImport={() => setCurrentView('bulk-import')}
         onNavigateToBankAccountImport={() => setCurrentView('bank-account-import')}
         onNavigateToStockImport={() => setCurrentView('stock-import')}
@@ -403,6 +405,18 @@ function App() {
             config={config}
             onBack={() => setCurrentView('dashboard')}
             onToggleSidebar={toggleSidebar}
+          />
+        ) : currentView === 'asset-groups' ? (
+          // Asset Groups Page
+          <AssetGroupsPage 
+            summary={summary}
+            config={config}
+            onBack={() => setCurrentView('dashboard')}
+            onToggleSidebar={toggleSidebar}
+            onAssetClick={handleAssetClick}
+            onEditAsset={handleEditAsset}
+            onDeleteAsset={handleDeleteAsset}
+            onAddTransaction={handleAddTransaction}
           />
         ) : currentView === 'bulk-import' ? (
           // Bulk Import Page
