@@ -69,7 +69,8 @@ class TransactionModel {
    * @returns {boolean} True if transaction is credit
    */
   static isCredit(transaction) {
-    return transaction.type === 'Credit' || (transaction.type === 'Update' && transaction.amount > 0);
+    return transaction.type === 'Credit' || 
+           (transaction.type === 'Update' && transaction.amount > 0);
   }
 
   /**

@@ -13,6 +13,7 @@ const Sidebar = ({
   onNavigateToCapitalGains, 
   onNavigateToImport,
   onNavigateToBankAccountImport,
+  onNavigateToStockImport,
   onOpenAddAssetModal,
   onOpenSettingsModal,
   onOpenClearDataModal
@@ -67,6 +68,13 @@ const Sidebar = ({
       icon: 'fas fa-building-columns',
       action: onNavigateToBankAccountImport,
       active: currentView === 'bank-account-import'
+    },
+    {
+      id: 'import-stocks',
+      label: 'Import Stocks',
+      icon: 'fas fa-chart-line',
+      action: onNavigateToStockImport,
+      active: currentView === 'stock-import'
     },
     {
       type: 'divider'

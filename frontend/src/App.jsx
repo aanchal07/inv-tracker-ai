@@ -27,6 +27,7 @@ import DistributionChart from './views/components/DistributionChart.jsx';
 import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
 import BulkImportPage from './views/pages/BulkImportPage.jsx';
 import BankAccountImportPage from './views/pages/BankAccountImportPage.jsx';
+import StockImportPage from './views/pages/StockImportPage.jsx';
 import ClearDataModal from './views/components/ClearDataModal.jsx';
 import Sidebar from './views/components/Sidebar.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
@@ -68,7 +69,7 @@ function App() {
   } = useAppController();
 
   // View state management
-  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'bank-account-import', 'asset-detail'
+  const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'bulk-import', 'bank-account-import', 'stock-import', 'asset-detail'
   const [isClearDataModalOpen, setIsClearDataModalOpen] = React.useState(false);
   
   // Sidebar state
@@ -162,6 +163,11 @@ function App() {
   const handleBankAccountImportComplete = async (result) => {
     console.log('Bank account import completed successfully:', result);
     await controller.refreshData(); // Refresh data to show imported accounts
+  };
+
+  const handleStockImportComplete = async (result) => {
+    console.log('Stock import completed successfully:', result);
+    await controller.refreshData(); // Refresh data to show imported stocks
   };
 
   const handleAssetSubmit = async (formData) => {
@@ -261,6 +267,7 @@ function App() {
         onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
         onNavigateToImport={() => setCurrentView('bulk-import')}
         onNavigateToBankAccountImport={() => setCurrentView('bank-account-import')}
+        onNavigateToStockImport={() => setCurrentView('stock-import')}
         onOpenAddAssetModal={handleAddAsset}
         onOpenSettingsModal={() => controller.openSettingsModal()}
         onOpenClearDataModal={handleOpenClearDataModal}
@@ -409,6 +416,13 @@ function App() {
           <BankAccountImportPage 
             onNavigateBack={() => setCurrentView('dashboard')}
             onImportComplete={handleBankAccountImportComplete}
+            onToggleSidebar={toggleSidebar}
+          />
+        ) : currentView === 'stock-import' ? (
+          // Stock Import Page
+          <StockImportPage 
+            onNavigateBack={() => setCurrentView('dashboard')}
+            onImportComplete={handleStockImportComplete}
             onToggleSidebar={toggleSidebar}
           />
         ) : (

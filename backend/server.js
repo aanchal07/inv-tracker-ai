@@ -10,6 +10,7 @@ const config = require('./config');
 const ImportService = require('./services/importService');
 const DataProtectionService = require('./services/dataProtectionService');
 const BankAccountService = require('./services/bankAccountService');
+const StockImportService = require('./services/stockImportService');
 
 // --- Configuration ---
 const PORT = config.PORT;
@@ -740,6 +741,138 @@ async function main() {
                 res.send(template);
             } catch (error) {
                 console.error('Error generating bank account template:', error);
+                res.status(500).json({ 
+                    message: 'Failed to generate template', 
+                    error: error.message 
+                });
+            }
+        });
+
+        // --- Stock Import Endpoints ---
+
+        // Stock import preview
+        app.post('/api/stocks/import/preview', upload.single('file'), async (req, res) => {
+            let filePath = null;
+            try {
+                if (!req.file) {
+                    return res.status(400).json({ message: 'No file uploaded' });
+                }
+
+                filePath = req.file.path;
+                const fileExtension = path.extname(req.file.originalname).toLowerCase();
+                
+                let result;
+                if (fileExtension === '.csv') {
+                    result = await StockImportService.parseStockCSV(filePath);
+                } else if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+                    result = await StockImportService.parseStockExcel(filePath);
+                } else {
+                    return res.status(400).json({ message: 'Unsupported file format. Please use CSV or Excel files.' });
+                }
+
+                // Validate against existing database records
+                const dbValidationErrors = await StockImportService.validateAgainstExistingData(db, result.groupedData);
+                result.errors.push(...dbValidationErrors);
+                
+                // Update chronological error count
+                result.chronologicalErrors = result.errors.filter(e => e.type === 'chronological_violation').length;
+
+                res.json({
+                    message: 'File parsed successfully',
+                    data: result.data,
+                    groupedData: result.groupedData,
+                    errors: result.errors,
+                    totalRows: result.totalRows,
+                    validRows: result.validRows,
+                    invalidRows: result.errors.filter(e => e.type !== 'chronological_violation').length,
+                    chronologicalErrors: result.chronologicalErrors
+                });
+            } catch (error) {
+                console.error('Error parsing stock file:', error);
+                res.status(500).json({ 
+                    message: 'Failed to parse file', 
+                    error: error.message 
+                });
+            } finally {
+                // Clean up uploaded file
+                if (filePath) {
+                    StockImportService.cleanupUploadedFile(filePath);
+                }
+            }
+        });
+
+        // Stock bulk import
+        app.post('/api/stocks/bulk-import', upload.single('file'), async (req, res) => {
+            let filePath = null;
+            try {
+                if (!req.file) {
+                    return res.status(400).json({ message: 'No file uploaded' });
+                }
+
+                filePath = req.file.path;
+                const fileExtension = path.extname(req.file.originalname).toLowerCase();
+                
+                // Parse and validate file
+                let parseResult;
+                if (fileExtension === '.csv') {
+                    parseResult = await StockImportService.parseStockCSV(filePath);
+                } else if (fileExtension === '.xlsx' || fileExtension === '.xls') {
+                    parseResult = await StockImportService.parseStockExcel(filePath);
+                } else {
+                    return res.status(400).json({ message: 'Unsupported file format. Please use CSV or Excel files.' });
+                }
+
+                // Validate against existing database records
+                const dbValidationErrors = await StockImportService.validateAgainstExistingData(db, parseResult.groupedData);
+                parseResult.errors.push(...dbValidationErrors);
+
+                // Check for blocking errors
+                const blockingErrors = parseResult.errors.filter(e => 
+                    e.type === 'chronological_violation' || 
+                    e.type === 'validation_error' || 
+                    e.type === 'database_error'
+                );
+
+                if (blockingErrors.length > 0) {
+                    return res.status(400).json({
+                        message: 'Import blocked due to validation errors',
+                        errors: parseResult.errors,
+                        blockingErrors: blockingErrors.length
+                    });
+                }
+
+                // Execute import
+                const importResult = await StockImportService.executeBulkImport(db, parseResult.groupedData);
+
+                res.json({
+                    message: 'Stock import completed successfully',
+                    ...importResult,
+                    totalRowsProcessed: parseResult.validRows
+                });
+
+            } catch (error) {
+                console.error('Error importing stocks:', error);
+                res.status(500).json({ 
+                    message: 'Failed to import stocks', 
+                    error: error.message 
+                });
+            } finally {
+                // Clean up uploaded file
+                if (filePath) {
+                    StockImportService.cleanupUploadedFile(filePath);
+                }
+            }
+        });
+
+        // Get stock CSV template
+        app.get('/api/stocks/template', (req, res) => {
+            try {
+                const template = StockImportService.generateCSVTemplate();
+                res.setHeader('Content-Type', 'text/csv');
+                res.setHeader('Content-Disposition', 'attachment; filename="stocks_template.csv"');
+                res.send(template);
+            } catch (error) {
+                console.error('Error generating stock template:', error);
                 res.status(500).json({ 
                     message: 'Failed to generate template', 
                     error: error.message 
