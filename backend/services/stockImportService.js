@@ -406,6 +406,9 @@ class StockImportService {
           type: 'Stock'
         });
 
+        let isNewStock = false;
+        let previousValue = 0;
+
         if (!stockAsset) {
           // Create new stock asset using the first record
           const firstRecord = records[0];
@@ -426,23 +429,42 @@ class StockImportService {
           const insertResult = await db.collection('assets').insertOne(stockAsset);
           stockAsset._id = insertResult.insertedId;
           results.stocksCreated++;
+          isNewStock = true;
         } else {
           results.stocksUpdated++;
+          // Get the current value from the existing asset to calculate net changes
+          previousValue = stockAsset.currentValue || 0;
         }
 
         // Create transactions for each record
-        for (const record of records) {
+        for (let i = 0; i < records.length; i++) {
+          const record = records[i];
+          let transactionAmount;
+
+          if (isNewStock && i === 0) {
+            // For the first transaction of a new stock, use the full amount
+            transactionAmount = record.totalValueINR;
+          } else {
+            // For all other transactions (existing stock or subsequent transactions), 
+            // calculate the net change from the previous value
+            transactionAmount = record.totalValueINR - previousValue;
+          }
+
+          // Update previousValue for next iteration
+          previousValue = record.totalValueINR;
+
           const transaction = {
             assetId: stockAsset._id,
             type: 'Update',
-            amount: record.totalValueINR,
+            amount: transactionAmount,
             date: record.date,
             description: `Stock update: ${record.units} units at $${record.stockPriceUSD} (Rate: ${record.usdToINRRate})`,
             metadata: {
               units: record.units,
               stockPriceUSD: record.stockPriceUSD,
               usdToINRRate: record.usdToINRRate,
-              ticker: ticker
+              ticker: ticker,
+              totalValue: record.totalValueINR // Store the absolute total for reference
             }
           };
 

@@ -73,6 +73,14 @@ async function main() {
                 amount = parseFloat(quantity) * parseFloat(stockValueUSD) * parseFloat(usdToINRRate);
             }
 
+            if (type === 'Mutual Fund') {
+                const { units, nav } = metadata;
+                if (units === undefined || nav === undefined) {
+                    return res.status(400).json({ message: "For new mutual funds, units and nav are required in metadata." });
+                }
+                amount = parseFloat(units) * parseFloat(nav);
+            }
+
             if (amount === undefined) {
                  return res.status(400).json({ message: "Initial amount is missing or could not be calculated." });
             }
