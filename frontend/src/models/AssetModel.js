@@ -91,6 +91,16 @@ class AssetModel {
       }
     }
 
+    // Mutual Fund-specific validation
+    if (assetData.type === 'Mutual Fund' && !assetData.editMode) {
+      if (!assetData.metadata?.units || assetData.metadata.units <= 0) {
+        errors.push('Valid number of units is required for mutual funds');
+      }
+      if (!assetData.metadata?.nav || assetData.metadata.nav <= 0) {
+        errors.push('Valid NAV per unit is required for mutual funds');
+      }
+    }
+
     // Fixed Deposit validation
     if (assetData.type === 'Fixed Deposit') {
       if (assetData.metadata?.interestRate && (assetData.metadata.interestRate < 0 || assetData.metadata.interestRate > 100)) {

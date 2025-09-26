@@ -65,6 +65,19 @@ class CalculationService {
   }
 
   /**
+   * Calculate mutual fund investment value
+   * @param {number} units - Number of units
+   * @param {number} nav - NAV per unit
+   * @returns {number} Total investment value
+   */
+  static calculateMutualFundValue(units, nav) {
+    if (units <= 0 || nav <= 0) {
+      return 0;
+    }
+    return units * nav;
+  }
+
+  /**
    * Calculate portfolio total value excluding inactive assets
    * @param {Array} assets - Array of asset objects
    * @returns {number} Total portfolio value

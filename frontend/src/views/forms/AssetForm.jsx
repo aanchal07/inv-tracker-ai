@@ -198,17 +198,36 @@ const AssetForm = ({
                 onChange={handleInputChange}
               />
             </div>
-            <div>
-              <label htmlFor="metadata.nav">Current NAV</label>
-              <input
-                type="number"
-                step="0.01"
-                name="metadata.nav"
-                id="metadata.nav"
-                value={formData.metadata.nav || ''}
-                onChange={handleInputChange}
-              />
-            </div>
+            {!isEditMode && (
+              <>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="metadata.units">Units</label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      name="metadata.units"
+                      id="metadata.units"
+                      value={formData.metadata.units || ''}
+                      onChange={handleInputChange}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="metadata.nav">NAV per Unit</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      name="metadata.nav"
+                      id="metadata.nav"
+                      value={formData.metadata.nav || ''}
+                      onChange={handleInputChange}
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </>
         );
 
@@ -277,7 +296,7 @@ const AssetForm = ({
         </select>
       </div>
 
-      {!(assetType === 'Stock' && !isEditMode) && (
+      {!(assetType === 'Stock' && !isEditMode) && !(assetType === 'Mutual Fund' && !isEditMode) && (
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label htmlFor="amount">Initial Amount</label>
@@ -307,7 +326,7 @@ const AssetForm = ({
         </div>
       )}
 
-      {assetType === 'Stock' && !isEditMode && (
+      {(assetType === 'Stock' || assetType === 'Mutual Fund') && !isEditMode && (
         <div>
           <label htmlFor="date">Start Date</label>
           <input
