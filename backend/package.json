@@ -1,4 +1,7 @@
 {
+  "name": "inv-tracker-backend",
+  "version": "1.0.0",
+  "description": "Investment Tracker Backend",
   "dependencies": {
     "body-parser": "^2.2.0",
     "cors": "^2.8.5",
@@ -7,5 +10,16 @@
     "mongodb": "^6.18.0",
     "multer": "^2.0.2",
     "xlsx": "^0.18.5"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^6.3.3"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "jest",
+    "test:baseline": "jest tests/baseline --verbose",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
   }
 }
