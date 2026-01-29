@@ -3,7 +3,9 @@
  * Part of the Model layer in MVC architecture
  */
 
-const API_BASE_URL = 'http://localhost:3000';
+// Use empty string for relative URLs - Vite proxy will forward /api/* to backend
+// This eliminates CORS issues during development
+const API_BASE_URL = '';
 
 class ApiService {
   /**

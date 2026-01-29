@@ -109,16 +109,17 @@ class AssetModel {
    * @returns {Promise<Object>} Portfolio summary
    */
   static async getSummary() {
-    return await ApiService.get('/api/portfolio/summary');
+    return await ApiService.get('/api/summary');
   }
 
   /**
-   * Get chart data for portfolio
-   * @param {number} days - Number of days of history (default 90)
-   * @returns {Promise<Object>} Chart data
+   * Get chart data for portfolio or specific asset
+   * @param {string|null} assetId - Optional asset ID for asset-specific chart
+   * @returns {Promise<Object>} Chart data in {date: value} format
    */
-  static async getChartData(days = 90) {
-    return await ApiService.get(`/api/portfolio/chart-data?days=${days}`);
+  static async getChartData(assetId = null) {
+    const endpoint = assetId ? `/api/chart-data?assetId=${assetId}` : '/api/chart-data';
+    return await ApiService.get(endpoint);
   }
 
   /**
