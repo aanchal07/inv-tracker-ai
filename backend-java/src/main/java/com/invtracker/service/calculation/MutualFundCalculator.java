@@ -158,6 +158,21 @@ public class MutualFundCalculator {
             throw new IllegalArgumentException("Number of months must be positive");
         }
 
+        Money totalInvestment = monthlyInvestment.multiply(months);
+        
+        // Handle zero expected return case
+        if (expectedAnnualReturn.compareTo(BigDecimal.ZERO) == 0) {
+            return SipProjection.builder()
+                .monthlyInvestment(monthlyInvestment)
+                .totalInvestment(totalInvestment)
+                .maturityValue(totalInvestment)
+                .estimatedReturns(Money.zeroInr())
+                .durationMonths(months)
+                .expectedAnnualReturn(BigDecimal.ZERO)
+                .absoluteReturn(BigDecimal.ZERO)
+                .build();
+        }
+
         // Monthly rate
         BigDecimal monthlyRate = expectedAnnualReturn
             .divide(BigDecimal.valueOf(12), 10, ROUNDING);
@@ -177,7 +192,6 @@ public class MutualFundCalculator {
             .multiply(onePlusR)
             .setScale(OUTPUT_SCALE, ROUNDING);
 
-        Money totalInvestment = monthlyInvestment.multiply(months);
         Money maturityValue = Money.inr(futureValue);
         Money estimatedReturns = maturityValue.subtract(totalInvestment);
 

@@ -337,7 +337,7 @@ public class AssetService {
      */
     @Transactional(readOnly = true)
     public List<ValueSnapshot> getSnapshotHistory(UUID assetId) {
-        return snapshotRepository.findByAssetIdOrderByRecordedDateDesc(assetId);
+        return snapshotRepository.findByAsset_IdOrderByRecordedDateDesc(assetId);
     }
 
     /**
@@ -370,7 +370,7 @@ public class AssetService {
     }
 
     private void validateSnapshotDate(UUID assetId, LocalDate date) {
-        if (snapshotRepository.existsByAssetIdAndRecordedDate(assetId, date)) {
+        if (snapshotRepository.existsByAsset_IdAndRecordedDate(assetId, date)) {
             throw new IllegalArgumentException("Snapshot already exists for this asset on " + date);
         }
     }

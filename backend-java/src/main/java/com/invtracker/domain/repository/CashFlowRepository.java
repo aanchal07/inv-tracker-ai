@@ -22,7 +22,7 @@ public interface CashFlowRepository extends JpaRepository<CashFlow, UUID> {
     /**
      * Find all cash flows for an asset, ordered by date.
      */
-    List<CashFlow> findByAssetIdOrderByFlowDateAsc(UUID assetId);
+    List<CashFlow> findByAsset_IdOrderByFlowDateAsc(UUID assetId);
 
     /**
      * Find all cash flows within a date range.
@@ -52,12 +52,12 @@ public interface CashFlowRepository extends JpaRepository<CashFlow, UUID> {
     /**
      * Find inferred cash flows for an asset (can be deleted and re-inferred).
      */
-    List<CashFlow> findByAssetIdAndIsInferredTrue(UUID assetId);
+    List<CashFlow> findByAsset_IdAndIsInferredTrue(UUID assetId);
 
     /**
      * Delete all inferred cash flows for an asset.
      */
-    void deleteByAssetIdAndIsInferredTrue(UUID assetId);
+    void deleteByAsset_IdAndIsInferredTrue(UUID assetId);
 
     /**
      * Calculate total invested amount (negative cash flows).
@@ -86,11 +86,11 @@ public interface CashFlowRepository extends JpaRepository<CashFlow, UUID> {
     /**
      * Count cash flows for an asset.
      */
-    long countByAssetId(UUID assetId);
+    long countByAsset_Id(UUID assetId);
 
     /**
      * Delete all cash flows for an asset.
      */
-    void deleteByAssetId(UUID assetId);
+    void deleteByAsset_Id(UUID assetId);
 }
 

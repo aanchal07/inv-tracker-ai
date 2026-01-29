@@ -48,6 +48,13 @@
             <scope>runtime</scope>
         </dependency>
         
+        <!-- Hypersistence Utils for PostgreSQL ENUM support -->
+        <dependency>
+            <groupId>io.hypersistence</groupId>
+            <artifactId>hypersistence-utils-hibernate-63</artifactId>
+            <version>3.7.0</version>
+        </dependency>
+        
         <!-- H2 Database for testing -->
         <dependency>
             <groupId>com.h2database</groupId>

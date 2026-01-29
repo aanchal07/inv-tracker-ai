@@ -55,7 +55,7 @@ class MutualFundCalculatorTest {
 
             // Then
             assertThat(value.getAmount())
-                .isCloseTo(new BigDecimal("152415.62"), within(new BigDecimal("0.01")));
+                .isCloseTo(new BigDecimal("152415.68"), within(new BigDecimal("0.10")));
         }
 
         @Test

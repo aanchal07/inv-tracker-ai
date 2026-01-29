@@ -6,9 +6,9 @@ spring:
 
   # Database Configuration
   datasource:
-    url: jdbc:postgresql://localhost:5432/inv_tracker
+    url: jdbc:postgresql://localhost:5432/postgres
     username: postgres
-    password: postgres
+    password: lt1996
     driver-class-name: org.postgresql.Driver
 
   # JPA / Hibernate Configuration
@@ -26,6 +26,7 @@ spring:
     init:
       mode: always
       schema-locations: classpath:schema.sql
+      separator: ";;;"
 
 # Server Configuration
 server:

@@ -242,7 +242,8 @@ class XirrCalculatorTest {
         @Test
         @DisplayName("should reject null cash flows")
         void shouldRejectNullCashFlows() {
-            assertThatThrownBy(() -> calculator.calculate(null))
+            List<CashFlowEntry> nullList = null;
+            assertThatThrownBy(() -> calculator.calculate(nullList))
                 .isInstanceOf(IllegalArgumentException.class);
         }
 

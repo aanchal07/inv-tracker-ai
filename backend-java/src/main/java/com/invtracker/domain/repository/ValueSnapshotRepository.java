@@ -24,12 +24,12 @@ public interface ValueSnapshotRepository extends JpaRepository<ValueSnapshot, UU
     /**
      * Find all snapshots for an asset, ordered by date descending.
      */
-    List<ValueSnapshot> findByAssetIdOrderByRecordedDateDesc(UUID assetId);
+    List<ValueSnapshot> findByAsset_IdOrderByRecordedDateDesc(UUID assetId);
 
     /**
      * Find all snapshots for an asset, ordered by date ascending.
      */
-    List<ValueSnapshot> findByAssetIdOrderByRecordedDateAsc(UUID assetId);
+    List<ValueSnapshot> findByAsset_IdOrderByRecordedDateAsc(UUID assetId);
 
     /**
      * Find the latest snapshot for an asset.
@@ -40,12 +40,12 @@ public interface ValueSnapshotRepository extends JpaRepository<ValueSnapshot, UU
     /**
      * Find snapshot for a specific asset and date.
      */
-    Optional<ValueSnapshot> findByAssetIdAndRecordedDate(UUID assetId, LocalDate recordedDate);
+    Optional<ValueSnapshot> findByAsset_IdAndRecordedDate(UUID assetId, LocalDate recordedDate);
 
     /**
      * Check if a snapshot exists for an asset on a specific date.
      */
-    boolean existsByAssetIdAndRecordedDate(UUID assetId, LocalDate recordedDate);
+    boolean existsByAsset_IdAndRecordedDate(UUID assetId, LocalDate recordedDate);
 
     /**
      * Find snapshots for an asset within a date range.
@@ -105,13 +105,13 @@ public interface ValueSnapshotRepository extends JpaRepository<ValueSnapshot, UU
     /**
      * Count snapshots for an asset.
      */
-    long countByAssetId(UUID assetId);
+    long countByAsset_Id(UUID assetId);
 
     /**
      * Delete all snapshots for an asset (used when deleting asset).
      * Note: This bypasses the immutability trigger since it's a DELETE not UPDATE.
      */
-    void deleteByAssetId(UUID assetId);
+    void deleteByAsset_Id(UUID assetId);
 
     /**
      * Find snapshots with external cash flow recorded.

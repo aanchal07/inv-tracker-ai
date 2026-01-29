@@ -9,45 +9,45 @@
 -- ============================================================================
 
 -- Drop existing objects if they exist (for development)
-DROP TRIGGER IF EXISTS trg_snapshots_immutable ON value_snapshots;
-DROP TRIGGER IF EXISTS trg_assets_updated_at ON assets;
-DROP FUNCTION IF EXISTS fn_prevent_snapshot_update();
-DROP FUNCTION IF EXISTS fn_update_timestamp();
-DROP FUNCTION IF EXISTS fn_calculate_fd_maturity(NUMERIC, NUMERIC, DATE, DATE, VARCHAR);
+DROP TRIGGER IF EXISTS trg_snapshots_immutable ON value_snapshots;;;
+DROP TRIGGER IF EXISTS trg_assets_updated_at ON assets;;;
+DROP FUNCTION IF EXISTS fn_prevent_snapshot_update();;;
+DROP FUNCTION IF EXISTS fn_update_timestamp();;;
+DROP FUNCTION IF EXISTS fn_calculate_fd_maturity(NUMERIC, NUMERIC, DATE, DATE, VARCHAR);;;
 
-DROP VIEW IF EXISTS v_portfolio_total;
-DROP VIEW IF EXISTS v_portfolio_summary;
-DROP VIEW IF EXISTS v_latest_snapshots;
+DROP VIEW IF EXISTS v_portfolio_total;;;
+DROP VIEW IF EXISTS v_portfolio_summary;;;
+DROP VIEW IF EXISTS v_latest_snapshots;;;
 
-DROP TABLE IF EXISTS cash_flows;
-DROP TABLE IF EXISTS value_snapshots;
-DROP TABLE IF EXISTS bank_account_details;
-DROP TABLE IF EXISTS fixed_deposit_details;
-DROP TABLE IF EXISTS mutual_fund_details;
-DROP TABLE IF EXISTS stock_details;
-DROP TABLE IF EXISTS assets;
-DROP TABLE IF EXISTS app_config;
+DROP TABLE IF EXISTS cash_flows;;;
+DROP TABLE IF EXISTS value_snapshots;;;
+DROP TABLE IF EXISTS bank_account_details;;;
+DROP TABLE IF EXISTS fixed_deposit_details;;;
+DROP TABLE IF EXISTS mutual_fund_details;;;
+DROP TABLE IF EXISTS stock_details;;;
+DROP TABLE IF EXISTS assets;;;
+DROP TABLE IF EXISTS app_config;;;
 
-DROP TYPE IF EXISTS asset_type;
-DROP TYPE IF EXISTS asset_status;
+DROP TYPE IF EXISTS asset_type;;;
+DROP TYPE IF EXISTS asset_status;;;
 
 
 -- ============================================
--- ENUM TYPES
+-- ENUM TYPES (Commented out - using VARCHAR with CHECK constraints instead)
 -- ============================================
 
-CREATE TYPE asset_type AS ENUM (
-    'STOCK', 
-    'MUTUAL_FUND', 
-    'FIXED_DEPOSIT', 
-    'BANK_ACCOUNT'
-);
+-- CREATE TYPE asset_type AS ENUM (
+--     'STOCK', 
+--     'MUTUAL_FUND', 
+--     'FIXED_DEPOSIT', 
+--     'BANK_ACCOUNT'
+-- );;;
 
-CREATE TYPE asset_status AS ENUM (
-    'ACTIVE',      -- Currently held/tracking
-    'CLOSED',      -- Completed (FD matured, stock sold, account closed)
-    'DELETED'      -- Soft deleted from tracking
-);
+-- CREATE TYPE asset_status AS ENUM (
+--     'ACTIVE',      -- Currently held/tracking
+--     'CLOSED',      -- Completed (FD matured, stock sold, account closed)
+--     'DELETED'      -- Soft deleted from tracking
+-- );;;
 
 
 -- ============================================
@@ -59,16 +59,18 @@ CREATE TYPE asset_status AS ENUM (
 CREATE TABLE assets (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name            VARCHAR(255) NOT NULL,
-    asset_type      asset_type NOT NULL,
-    status          asset_status NOT NULL DEFAULT 'ACTIVE',
+    asset_type      VARCHAR(50) NOT NULL,
+    status          VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
     currency        VARCHAR(3) NOT NULL DEFAULT 'INR',
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      TIMESTAMP,
     notes           VARCHAR(1000),
     
     -- Prevent duplicate names within same asset type
-    CONSTRAINT uq_asset_name_type UNIQUE (name, asset_type)
-);
+    CONSTRAINT uq_asset_name_type UNIQUE (name, asset_type),
+    CONSTRAINT ck_asset_type CHECK (asset_type IN ('STOCK', 'MUTUAL_FUND', 'FIXED_DEPOSIT', 'BANK_ACCOUNT')),
+    CONSTRAINT ck_asset_status CHECK (status IN ('ACTIVE', 'CLOSED', 'DELETED'))
+);;;
 
 
 -- ============================================
@@ -82,7 +84,7 @@ CREATE TABLE stock_details (
     exchange        VARCHAR(50),
     
     CONSTRAINT uq_stock_ticker UNIQUE (ticker)
-);
+);;;
 
 
 -- ============================================
@@ -95,7 +97,7 @@ CREATE TABLE mutual_fund_details (
     fund_house      VARCHAR(255),
     scheme_code     VARCHAR(50),
     scheme_type     VARCHAR(100)
-);
+);;;
 
 
 -- ============================================
@@ -121,7 +123,7 @@ CREATE TABLE fixed_deposit_details (
     CONSTRAINT ck_fd_dates CHECK (maturity_date > start_date),
     CONSTRAINT ck_fd_rate CHECK (interest_rate > 0 AND interest_rate <= 50),
     CONSTRAINT ck_fd_principal CHECK (principal > 0)
-);
+);;;
 
 
 -- ============================================
@@ -135,7 +137,7 @@ CREATE TABLE bank_account_details (
     account_type        VARCHAR(50),
     account_number_hint VARCHAR(10),
     ifsc_code           VARCHAR(20)
-);
+);;;
 
 
 -- ============================================
@@ -181,7 +183,7 @@ CREATE TABLE value_snapshots (
     CONSTRAINT uq_snapshot_asset_date UNIQUE (asset_id, recorded_date),
     CONSTRAINT ck_snapshot_not_future CHECK (recorded_date <= CURRENT_DATE),
     CONSTRAINT ck_snapshot_positive_value CHECK (value_inr >= 0)
-);
+);;;
 
 
 -- ============================================
@@ -200,7 +202,7 @@ CREATE TABLE cash_flows (
     description     VARCHAR(500),
     is_inferred     BOOLEAN NOT NULL DEFAULT TRUE,
     created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+);;;
 
 
 -- ============================================
@@ -211,18 +213,18 @@ CREATE TABLE app_config (
     key             VARCHAR(100) PRIMARY KEY,
     value           VARCHAR(1000) NOT NULL,
     updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+);;;
 
 
 -- ============================================
 -- INDEXES
 -- ============================================
 
-CREATE INDEX idx_snapshots_asset_date ON value_snapshots(asset_id, recorded_date DESC);
-CREATE INDEX idx_snapshots_date ON value_snapshots(recorded_date);
-CREATE INDEX idx_cashflows_date ON cash_flows(flow_date);
-CREATE INDEX idx_assets_status ON assets(status) WHERE status = 'ACTIVE';
-CREATE INDEX idx_assets_type ON assets(asset_type);
+CREATE INDEX idx_snapshots_asset_date ON value_snapshots(asset_id, recorded_date DESC);;;
+CREATE INDEX idx_snapshots_date ON value_snapshots(recorded_date);;;
+CREATE INDEX idx_cashflows_date ON cash_flows(flow_date);;;
+CREATE INDEX idx_assets_status ON assets(status) WHERE status = 'ACTIVE';;;
+CREATE INDEX idx_assets_type ON assets(asset_type);;;
 
 
 -- ============================================
@@ -238,7 +240,7 @@ SELECT DISTINCT ON (vs.asset_id)
     a.status AS asset_status
 FROM value_snapshots vs
 JOIN assets a ON vs.asset_id = a.id
-ORDER BY vs.asset_id, vs.recorded_date DESC;
+ORDER BY vs.asset_id, vs.recorded_date DESC;;;
 
 
 -- ============================================
@@ -255,7 +257,7 @@ SELECT
 FROM assets a
 JOIN v_latest_snapshots ls ON a.id = ls.asset_id
 WHERE a.status = 'ACTIVE'
-GROUP BY a.asset_type;
+GROUP BY a.asset_type;;;
 
 
 -- ============================================
@@ -269,7 +271,7 @@ SELECT
     COUNT(*) AS total_assets,
     MAX(recorded_date) AS last_updated
 FROM v_latest_snapshots
-WHERE asset_status = 'ACTIVE';
+WHERE asset_status = 'ACTIVE';;;
 
 
 -- ============================================
@@ -282,12 +284,12 @@ BEGIN
     NEW.updated_at = CURRENT_TIMESTAMP;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;;;
 
 CREATE TRIGGER trg_assets_updated_at
 BEFORE UPDATE ON assets
 FOR EACH ROW
-EXECUTE FUNCTION fn_update_timestamp();
+EXECUTE FUNCTION fn_update_timestamp();;;
 
 
 -- ============================================
@@ -300,12 +302,12 @@ BEGIN
     RAISE EXCEPTION 'Snapshots are immutable. Insert a new record instead of updating.';
     RETURN NULL;
 END;
-$$ LANGUAGE plpgsql;
+$$ LANGUAGE plpgsql;;;
 
 CREATE TRIGGER trg_snapshots_immutable
 BEFORE UPDATE ON value_snapshots
 FOR EACH ROW 
-EXECUTE FUNCTION fn_prevent_snapshot_update();
+EXECUTE FUNCTION fn_prevent_snapshot_update();;;
 
 
 -- ============================================
@@ -338,7 +340,7 @@ BEGIN
     -- A = P(1 + r/n)^(nt)
     RETURN ROUND(p_principal * POWER(1 + v_rate / v_n, v_n * v_years), 2);
 END;
-$$ LANGUAGE plpgsql IMMUTABLE;
+$$ LANGUAGE plpgsql IMMUTABLE;;;
 
 
 -- ============================================
@@ -347,5 +349,5 @@ $$ LANGUAGE plpgsql IMMUTABLE;
 
 INSERT INTO app_config (key, value) VALUES 
     ('default_currency', 'INR'),
-    ('xirr_include_bank_accounts', 'true');
+    ('xirr_include_bank_accounts', 'true');;;
 

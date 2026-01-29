@@ -203,7 +203,7 @@ public class PortfolioService {
         Asset asset = assetRepository.findByIdWithDetails(assetId)
             .orElseThrow(() -> new IllegalArgumentException("Asset not found: " + assetId));
 
-        List<CashFlow> cashFlows = cashFlowRepository.findByAssetIdOrderByFlowDateAsc(assetId);
+        List<CashFlow> cashFlows = cashFlowRepository.findByAsset_IdOrderByFlowDateAsc(assetId);
         
         if (cashFlows.isEmpty()) {
             // Infer from snapshots/details
@@ -227,7 +227,7 @@ public class PortfolioService {
         
         for (Asset asset : activeAssets) {
             // Delete existing inferred flows
-            cashFlowRepository.deleteByAssetIdAndIsInferredTrue(asset.getId());
+            cashFlowRepository.deleteByAsset_IdAndIsInferredTrue(asset.getId());
             
             // Re-infer
             List<CashFlow> newFlows = inferCashFlowsForAsset(asset);
@@ -255,11 +255,11 @@ public class PortfolioService {
             case FIXED_DEPOSIT -> 
                 cashFlowInferenceService.inferFromFixedDeposit(asset, asset.getFixedDepositDetails());
             case BANK_ACCOUNT -> {
-                List<ValueSnapshot> snapshots = snapshotRepository.findByAssetIdOrderByRecordedDateAsc(asset.getId());
+                List<ValueSnapshot> snapshots = snapshotRepository.findByAsset_IdOrderByRecordedDateAsc(asset.getId());
                 yield cashFlowInferenceService.inferFromBankSnapshots(asset, snapshots);
             }
             default -> {
-                List<ValueSnapshot> snapshots = snapshotRepository.findByAssetIdOrderByRecordedDateAsc(asset.getId());
+                List<ValueSnapshot> snapshots = snapshotRepository.findByAsset_IdOrderByRecordedDateAsc(asset.getId());
                 yield cashFlowInferenceService.inferFromSnapshots(asset, snapshots);
             }
         };
