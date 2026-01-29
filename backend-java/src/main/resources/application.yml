@@ -1,0 +1,89 @@
+# Investment Portfolio Tracker - Application Configuration
+
+spring:
+  application:
+    name: inv-tracker
+
+  # Database Configuration
+  datasource:
+    url: jdbc:postgresql://localhost:5432/inv_tracker
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+  # JPA / Hibernate Configuration
+  jpa:
+    hibernate:
+      ddl-auto: validate  # Use schema.sql for DDL, validate entities match
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Initialize database with schema.sql
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+
+# Server Configuration
+server:
+  port: 3000  # Same port as old Node.js backend for easy switching
+
+# Logging Configuration
+logging:
+  level:
+    com.invtracker: DEBUG
+    org.springframework.web: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+
+# OpenAPI / Swagger Configuration
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+
+---
+# Development Profile
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop  # Recreate schema on each restart
+    show-sql: true
+
+  sql:
+    init:
+      mode: always
+
+---
+# Test Profile
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  sql:
+    init:
+      mode: never  # Use JPA to create schema in tests
+

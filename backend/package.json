@@ -17,6 +17,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "start-new": "node server-new.js",
     "test": "jest",
     "test:baseline": "jest tests/baseline --verbose",
     "test:watch": "jest --watch",

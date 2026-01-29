@@ -1,0 +1,26 @@
+# Test Profile Configuration
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  sql:
+    init:
+      mode: never  # Let JPA create schema
+
+logging:
+  level:
+    com.invtracker: DEBUG
+    org.springframework.web: DEBUG
+
