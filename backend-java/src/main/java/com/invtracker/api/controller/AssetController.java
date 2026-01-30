@@ -108,9 +108,24 @@ public class AssetController {
             );
         };
 
+        // Create initial snapshot if data is provided (common for all asset types)
+        assetService.createInitialSnapshot(
+            asset,
+            request.getRecordedDate(),
+            request.getQuantity(),      // For STOCK
+            request.getUnitPriceUsd(),  // For STOCK
+            request.getExchangeRate(),  // For STOCK
+            request.getUnits(),         // For MUTUAL_FUND
+            request.getNavInr(),        // For MUTUAL_FUND
+            request.getInitialBalance(), // For BANK_ACCOUNT
+            null,                       // externalCashFlow (can be added to request if needed)
+            request.getSnapshotNotes() != null ? request.getSnapshotNotes() : null
+        );
+
         log.info("Created asset: {} ({})", asset.getName(), asset.getId());
+        var snapshot = assetService.getLatestSnapshot(asset.getId()).orElse(null);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(AssetDto.fromEntity(asset, null));
+            .body(AssetDto.fromEntity(asset, snapshot));
     }
 
     @PutMapping("/{id}/notes")
@@ -160,6 +175,21 @@ public class AssetController {
     public ResponseEntity<Void> deleteAsset(@PathVariable UUID id) {
         assetService.deleteAsset(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/{id}/permanent")
+    @Operation(summary = "Permanently delete an asset and all its data")
+    public ResponseEntity<Map<String, Object>> deleteAssetPermanently(@PathVariable UUID id) {
+        Asset asset = assetService.getAssetById(id)
+            .orElseThrow(() -> new IllegalArgumentException("Asset not found: " + id));
+        String assetName = asset.getName();
+        
+        int deletedSnapshots = assetService.deleteAssetPermanently(id);
+        
+        return ResponseEntity.ok(Map.of(
+            "assetName", assetName,
+            "deletedTransactions", deletedSnapshots
+        ));
     }
 
     // ========== Snapshots ==========

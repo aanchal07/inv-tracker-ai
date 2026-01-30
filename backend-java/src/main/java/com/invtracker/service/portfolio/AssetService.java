@@ -2,6 +2,7 @@ package com.invtracker.service.portfolio;
 
 import com.invtracker.domain.model.*;
 import com.invtracker.domain.repository.AssetRepository;
+import com.invtracker.domain.repository.CashFlowRepository;
 import com.invtracker.domain.repository.ValueSnapshotRepository;
 import com.invtracker.service.calculation.FixedDepositCalculator;
 import com.invtracker.service.calculation.MutualFundCalculator;
@@ -32,6 +33,7 @@ public class AssetService {
 
     private final AssetRepository assetRepository;
     private final ValueSnapshotRepository snapshotRepository;
+    private final CashFlowRepository cashFlowRepository;
     private final FixedDepositCalculator fdCalculator;
     private final StockValueCalculator stockCalculator;
     private final MutualFundCalculator mfCalculator;
@@ -224,6 +226,34 @@ public class AssetService {
         log.info("Asset deleted: {} ({})", asset.getName(), assetId);
     }
 
+    /**
+     * Permanently delete an asset and all its associated data.
+     * This includes value snapshots and cash flows.
+     * 
+     * WARNING: This is a destructive operation that cannot be undone.
+     * Historical portfolio values will change retroactively.
+     * 
+     * @param assetId The ID of the asset to delete
+     * @return The number of snapshots that were deleted
+     */
+    @Transactional
+    public int deleteAssetPermanently(UUID assetId) {
+        Asset asset = findAssetOrThrow(assetId);
+        
+        // Delete cash flows first (may reference snapshots)
+        cashFlowRepository.deleteByAsset_Id(assetId);
+        
+        // Delete snapshots
+        long snapshotCount = snapshotRepository.countByAsset_Id(assetId);
+        snapshotRepository.deleteByAsset_Id(assetId);
+        
+        // Delete asset (cascades to detail tables via JPA)
+        assetRepository.delete(asset);
+        
+        log.info("Permanently deleted asset {} ({}) with {} snapshots", asset.getName(), assetId, snapshotCount);
+        return (int) snapshotCount;
+    }
+
     // ========== Snapshot Operations ==========
 
     /**
@@ -322,6 +352,101 @@ public class AssetService {
             .build();
 
         return snapshotRepository.save(snapshot);
+    }
+
+    /**
+     * Create an initial snapshot for a newly created asset.
+     * This is a common method that handles all asset types based on the provided data.
+     * 
+     * @param asset The newly created asset
+     * @param recordedDate Date for the snapshot (defaults to today if null)
+     * @param quantity For STOCK: initial quantity
+     * @param unitPriceUsd For STOCK: initial unit price in USD
+     * @param exchangeRate For STOCK: USD to INR exchange rate
+     * @param units For MUTUAL_FUND: initial units
+     * @param navInr For MUTUAL_FUND: initial NAV in INR
+     * @param balance For BANK_ACCOUNT: initial balance
+     * @param externalCashFlow For BANK_ACCOUNT: optional external cash flow
+     * @param notes Optional notes for the snapshot
+     * @return The created snapshot, or null if no snapshot data was provided
+     */
+    @Transactional
+    public ValueSnapshot createInitialSnapshot(Asset asset, LocalDate recordedDate,
+                                               BigDecimal quantity, BigDecimal unitPriceUsd, BigDecimal exchangeRate,
+                                               BigDecimal units, BigDecimal navInr,
+                                               BigDecimal balance, BigDecimal externalCashFlow,
+                                               String notes) {
+        // Default to today if no date provided
+        LocalDate snapshotDate = recordedDate != null ? recordedDate : LocalDate.now();
+        
+        // Validate that snapshot doesn't already exist for this date
+        validateSnapshotDate(asset.getId(), snapshotDate);
+
+        ValueSnapshot snapshot = switch (asset.getAssetType()) {
+            case STOCK -> {
+                if (quantity == null || unitPriceUsd == null || exchangeRate == null) {
+                    log.debug("Skipping initial snapshot for stock {} - missing snapshot data", asset.getName());
+                    yield null;
+                }
+                BigDecimal valueInr = stockCalculator.calculateValueInr(quantity, unitPriceUsd, exchangeRate).getAmount();
+                yield ValueSnapshot.builder()
+                    .asset(asset)
+                    .recordedDate(snapshotDate)
+                    .quantity(quantity)
+                    .unitPriceUsd(unitPriceUsd)
+                    .exchangeRate(exchangeRate)
+                    .valueInr(valueInr)
+                    .notes(notes != null ? notes : "Initial snapshot")
+                    .build();
+            }
+            case MUTUAL_FUND -> {
+                if (units == null || navInr == null) {
+                    log.debug("Skipping initial snapshot for mutual fund {} - missing snapshot data", asset.getName());
+                    yield null;
+                }
+                BigDecimal valueInr = mfCalculator.calculateValue(units, navInr).getAmount();
+                yield ValueSnapshot.builder()
+                    .asset(asset)
+                    .recordedDate(snapshotDate)
+                    .units(units)
+                    .navInr(navInr)
+                    .valueInr(valueInr)
+                    .notes(notes != null ? notes : "Initial snapshot")
+                    .build();
+            }
+            case BANK_ACCOUNT -> {
+                if (balance == null) {
+                    log.debug("Skipping initial snapshot for bank account {} - missing balance", asset.getName());
+                    yield null;
+                }
+                yield ValueSnapshot.builder()
+                    .asset(asset)
+                    .recordedDate(snapshotDate)
+                    .balance(balance)
+                    .valueInr(balance)
+                    .externalCashFlow(externalCashFlow)
+                    .notes(notes != null ? notes : "Initial balance")
+                    .build();
+            }
+            case FIXED_DEPOSIT -> {
+                // For FD, we always create a snapshot as the value can be calculated from FD details
+                BigDecimal currentValue = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
+                yield ValueSnapshot.builder()
+                    .asset(asset)
+                    .recordedDate(snapshotDate)
+                    .fdCurrentValue(currentValue)
+                    .valueInr(currentValue)
+                    .notes(notes != null ? notes : "Initial snapshot")
+                    .build();
+            }
+        };
+
+        if (snapshot != null) {
+            snapshot = snapshotRepository.save(snapshot);
+            log.info("Created initial snapshot for asset {} ({}) on {}", asset.getName(), asset.getId(), snapshotDate);
+        }
+        
+        return snapshot;
     }
 
     /**

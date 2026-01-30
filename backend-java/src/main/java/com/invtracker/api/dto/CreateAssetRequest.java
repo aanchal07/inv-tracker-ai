@@ -60,5 +60,36 @@ public class CreateAssetRequest {
     private String accountNumberHint;
     
     private String ifscCode;
+    
+    // ========== Initial Snapshot fields (optional, for all asset types) ==========
+    
+    /**
+     * Date for the initial snapshot (defaults to today if not provided)
+     */
+    private LocalDate recordedDate;
+    
+    // For BANK_ACCOUNT: initial balance
+    @DecimalMin(value = "0", message = "Initial balance must be non-negative")
+    private BigDecimal initialBalance;
+    
+    // For STOCK: initial snapshot data
+    @DecimalMin(value = "0", message = "Quantity must be non-negative")
+    private BigDecimal quantity;
+    
+    @DecimalMin(value = "0", message = "Unit price must be non-negative")
+    private BigDecimal unitPriceUsd;
+    
+    @DecimalMin(value = "0", message = "Exchange rate must be non-negative")
+    private BigDecimal exchangeRate;
+    
+    // For MUTUAL_FUND: initial snapshot data
+    @DecimalMin(value = "0", message = "Units must be non-negative")
+    private BigDecimal units;
+    
+    @DecimalMin(value = "0", message = "NAV must be non-negative")
+    private BigDecimal navInr;
+    
+    // For FIXED_DEPOSIT: snapshot notes (value is auto-calculated)
+    private String snapshotNotes;
 }
 

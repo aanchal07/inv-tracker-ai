@@ -22,9 +22,11 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
   # Initialize database with schema.sql
+  # Note: Set to 'never' in production to preserve data
+  # Use 'always' only for initial setup or when you want to reset the database
   sql:
     init:
-      mode: always
+      mode: never  # Changed from 'always' to prevent data loss on restart
       schema-locations: classpath:schema.sql
       separator: ";;;"
 

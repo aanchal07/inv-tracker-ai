@@ -58,6 +58,15 @@ class AssetModel {
   }
 
   /**
+   * Permanently delete an asset and all its snapshots/transactions
+   * @param {string} assetId - Asset ID
+   * @returns {Promise<Object>} { assetName, deletedTransactions }
+   */
+  static async deletePermanent(assetId) {
+    return await ApiService.delete(`/api/assets/${assetId}/permanent`);
+  }
+
+  /**
    * Close an asset
    * @param {string} assetId - Asset ID
    * @returns {Promise<Object>} Updated asset
@@ -166,11 +175,34 @@ class AssetModel {
       case 'STOCK':
         backendData.ticker = meta.ticker || meta.symbol || frontendData.name;
         backendData.exchange = meta.exchange;
+        // Include initial snapshot data for stock
+        if (meta.quantity && meta.quantity !== '') {
+          backendData.quantity = parseFloat(meta.quantity);
+        }
+        if (meta.stockValueUSD && meta.stockValueUSD !== '') {
+          backendData.unitPriceUsd = parseFloat(meta.stockValueUSD);
+        }
+        if (meta.usdToINRRate && meta.usdToINRRate !== '') {
+          backendData.exchangeRate = parseFloat(meta.usdToINRRate);
+        }
+        if (frontendData.date) {
+          backendData.recordedDate = frontendData.date;
+        }
         break;
       case 'MUTUAL_FUND':
         backendData.fundHouse = meta.fundHouse;
         backendData.schemeCode = meta.schemeCode;
         backendData.schemeType = meta.schemeType || meta.category;
+        // Include initial snapshot data for mutual fund
+        if (meta.units && meta.units !== '') {
+          backendData.units = parseFloat(meta.units);
+        }
+        if (meta.nav && meta.nav !== '') {
+          backendData.navInr = parseFloat(meta.nav);
+        }
+        if (frontendData.date) {
+          backendData.recordedDate = frontendData.date;
+        }
         break;
       case 'FIXED_DEPOSIT':
         backendData.bankName = meta.bankName || meta.bank;
@@ -185,6 +217,13 @@ class AssetModel {
         backendData.accountType = meta.accountType || 'SAVINGS';
         backendData.accountNumberHint = meta.accountNumber?.slice(-4);
         backendData.ifscCode = meta.ifscCode;
+        // Include initial balance and date for creating first snapshot
+        if (frontendData.amount) {
+          backendData.initialBalance = parseFloat(frontendData.amount);
+        }
+        if (frontendData.date) {
+          backendData.recordedDate = frontendData.date;
+        }
         break;
     }
 
@@ -274,12 +313,9 @@ class AssetModel {
     }
 
     // Bank Account validation
-    if (type === 'Bank Account' || type === 'Bank' || type === 'BANK_ACCOUNT') {
-      const meta = assetData.metadata || assetData;
-      if (!meta.bankName && !meta.bank) {
-        errors.push('Bank name is required for bank accounts');
-      }
-    }
+    // Note: bankName will fallback to asset name in transformToBackendFormat,
+    // so we don't need to validate it here as long as asset name is provided
+    // (which is already validated above)
 
     return {
       isValid: errors.length === 0,
