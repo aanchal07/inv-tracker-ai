@@ -16,12 +16,14 @@ import AssetModel from './models/AssetModel.js';
 import TransactionModel from './models/TransactionModel.js';
 import ConfigModel from './models/ConfigModel.js';
 import CalculationService from './models/CalculationService.js';
+import SnapshotModel from './models/SnapshotModel.js';
 
 // Views
 import StatCard from './views/components/StatCard.jsx';
 import Modal from './views/components/Modal.jsx';
 import AssetList from './views/components/AssetList.jsx';
 import TransactionLog from './views/components/TransactionLog.jsx';
+import SnapshotHistory from './views/components/SnapshotHistory.jsx';
 import ChartComponent from './views/components/ChartComponent.jsx';
 import DistributionChart from './views/components/DistributionChart.jsx';
 import CapitalGainsPage from './views/pages/CapitalGainsPage.jsx';
@@ -33,6 +35,8 @@ import ClearDataModal from './views/components/ClearDataModal.jsx';
 import Sidebar from './views/components/Sidebar.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
 import TransactionForm from './views/forms/TransactionForm.jsx';
+import SnapshotForm from './views/forms/SnapshotForm.jsx';
+import CloseFDForm from './views/forms/CloseFDForm.jsx';
 
 // Controllers
 import { useAppController } from './controllers/AppController.js';
@@ -72,6 +76,15 @@ function App() {
   // View state management
   const [currentView, setCurrentView] = React.useState('dashboard'); // 'dashboard', 'capital-gains', 'asset-groups', 'bulk-import', 'bank-account-import', 'stock-import', 'asset-detail'
   const [isClearDataModalOpen, setIsClearDataModalOpen] = React.useState(false);
+  
+  // Snapshot modal state
+  const [isSnapshotModalOpen, setIsSnapshotModalOpen] = React.useState(false);
+  const [snapshotAsset, setSnapshotAsset] = React.useState(null);
+  const [latestSnapshot, setLatestSnapshot] = React.useState(null);
+  
+  // Close FD modal state
+  const [isCloseFDModalOpen, setIsCloseFDModalOpen] = React.useState(false);
+  const [closeFDAsset, setCloseFDAsset] = React.useState(null);
   
   // Sidebar state
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
@@ -127,6 +140,64 @@ function App() {
     controller.openTransactionModal(assetId);
   };
 
+  // Handle recording a new snapshot
+  const handleRecordSnapshot = async (assetId) => {
+    const asset = summary.assets.find(a => a.id === assetId);
+    if (!asset) return;
+    
+    setSnapshotAsset(asset);
+    
+    // Try to get latest snapshot to pre-fill values
+    try {
+      const latest = await SnapshotModel.getLatest(assetId);
+      setLatestSnapshot(latest);
+    } catch (err) {
+      // No existing snapshot, that's fine
+      setLatestSnapshot(null);
+    }
+    
+    setIsSnapshotModalOpen(true);
+  };
+
+  const handleSnapshotSubmit = async (snapshotData) => {
+    if (!snapshotAsset) return;
+    
+    await SnapshotModel.record(snapshotAsset.id, snapshotData);
+    setIsSnapshotModalOpen(false);
+    setSnapshotAsset(null);
+    setLatestSnapshot(null);
+    await controller.refreshData();
+  };
+
+  const handleCloseSnapshotModal = () => {
+    setIsSnapshotModalOpen(false);
+    setSnapshotAsset(null);
+    setLatestSnapshot(null);
+  };
+
+  // Handle closing a Fixed Deposit
+  const handleCloseFD = (assetId) => {
+    const asset = summary.assets.find(a => a.id === assetId);
+    if (!asset || asset.type !== 'Fixed Deposit') return;
+    
+    setCloseFDAsset(asset);
+    setIsCloseFDModalOpen(true);
+  };
+
+  const handleCloseFDSubmit = async (closeData) => {
+    if (!closeFDAsset) return;
+    
+    await SnapshotModel.closeFD(closeFDAsset.id, closeData);
+    setIsCloseFDModalOpen(false);
+    setCloseFDAsset(null);
+    await controller.refreshData();
+  };
+
+  const handleCloseCloseFDModal = () => {
+    setIsCloseFDModalOpen(false);
+    setCloseFDAsset(null);
+  };
+
   const handleDeleteTransaction = (transactionId) => {
     const deleteAction = async () => {
       try {
@@ -172,21 +243,27 @@ function App() {
   };
 
   const handleAssetSubmit = async (formData) => {
-    if (editableAsset) {
-      // Update existing asset
-      const payload = { 
-        name: formData.name, 
-        type: formData.type, 
-        metadata: formData.metadata 
-      };
-      await AssetModel.update(editableAsset.id, payload);
-    } else {
-      // Create new asset
-      await AssetModel.create(formData);
+    try {
+      if (editableAsset) {
+        // Update existing asset
+        const payload = { 
+          name: formData.name, 
+          type: formData.type, 
+          metadata: formData.metadata 
+        };
+        await AssetModel.update(editableAsset.id, payload);
+      } else {
+        // Create new asset
+        await AssetModel.create(formData);
+      }
+      
+      controller.closeAssetModal();
+      await controller.refreshData();
+    } catch (error) {
+      // Re-throw error so AssetForm can handle it locally
+      // Don't set global error state - let the form show the error
+      throw error;
     }
-    
-    controller.closeAssetModal();
-    await controller.refreshData();
   };
 
   const handleTransactionSubmit = async (transactionData) => {
@@ -233,32 +310,38 @@ function App() {
     );
   }
 
-  // Error State
-  if (error) {
-    return (
-      <div className="bg-slate-100 min-h-screen flex justify-center items-center p-4">
-        <div className="w-full max-w-lg text-center p-8 bg-white border border-red-300 rounded-lg shadow-xl">
-          <i className="fas fa-exclamation-triangle text-5xl text-red-500 mb-6"></i>
-          <h2 className="text-2xl font-bold text-red-800 mb-3">Connection Error</h2>
-          <p className="text-gray-700 mb-4">The application could not connect to the backend server.</p>
-          <div className="text-left bg-red-50 p-3 rounded-md border-red-200">
-            <p className="text-sm text-gray-600 font-semibold">Error Details:</p>
-            <p className="text-sm text-red-700 break-words">{error}</p>
-          </div>
-          <button 
-            onClick={() => controller.refreshData()} 
-            className="mt-6 btn btn-primary"
-          >
-            Try to reconnect
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   // Main App Render
   return (
     <div className="bg-slate-100 min-h-screen font-sans text-gray-800">
+      {/* Error Banner - Dismissible, doesn't block the UI */}
+      {error && (
+        <div className="bg-red-50 border-b border-red-200 px-4 py-3 sticky top-0 z-50">
+          <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-3 flex-1">
+              <i className="fas fa-exclamation-triangle text-red-500"></i>
+              <div className="flex-1">
+                <p className="text-sm font-semibold text-red-800">Connection Error</p>
+                <p className="text-xs text-red-700 break-words">{error}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => controller.refreshData()}
+                className="px-3 py-1 text-xs font-semibold bg-red-600 text-white rounded hover:bg-red-700"
+              >
+                Retry
+              </button>
+              <button
+                onClick={() => controller.clearError()}
+                className="px-3 py-1 text-xs font-semibold text-red-700 hover:text-red-900"
+                aria-label="Dismiss error"
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Sidebar Navigation */}
       <Sidebar 
         isOpen={sidebarOpen}
@@ -383,6 +466,33 @@ function App() {
           onDataCleared={handleDataCleared}
         />
 
+        {/* Snapshot Modal */}
+        <Modal 
+          isOpen={isSnapshotModalOpen} 
+          onClose={handleCloseSnapshotModal}
+          title="Record Value Snapshot"
+        >
+          <SnapshotForm
+            asset={snapshotAsset}
+            latestSnapshot={latestSnapshot}
+            onSubmit={handleSnapshotSubmit}
+            onCancel={handleCloseSnapshotModal}
+          />
+        </Modal>
+
+        {/* Close FD Modal */}
+        <Modal 
+          isOpen={isCloseFDModalOpen} 
+          onClose={handleCloseCloseFDModal}
+          title="Close Fixed Deposit"
+        >
+          <CloseFDForm
+            asset={closeFDAsset}
+            onSubmit={handleCloseFDSubmit}
+            onCancel={handleCloseCloseFDModal}
+          />
+        </Modal>
+
         {/* Main Content */}
         {selectedAssetId ? (
           // Asset Detail Page
@@ -391,12 +501,13 @@ function App() {
             summary={summary}
             config={config}
             onBack={() => controller.goToDashboard()}
-            onAddTransaction={handleAddTransaction}
+            onRecordSnapshot={handleRecordSnapshot}
+            onCloseFD={handleCloseFD}
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
             onDeleteAssetPermanent={handleDeleteAssetPermanent}
-            onDeleteTransaction={handleDeleteTransaction}
             onToggleSidebar={toggleSidebar}
+            onRefresh={() => controller.refreshData()}
           />
         ) : currentView === 'capital-gains' ? (
           // Capital Gains Page
@@ -416,7 +527,7 @@ function App() {
             onAssetClick={handleAssetClick}
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
-            onAddTransaction={handleAddTransaction}
+            onRecordSnapshot={handleRecordSnapshot}
           />
         ) : currentView === 'bulk-import' ? (
           // Bulk Import Page
@@ -446,11 +557,10 @@ function App() {
             config={config}
             activeChartAssetId={activeChartAssetId}
             onAssetClick={handleAssetClick}
-            onAddTransaction={handleAddTransaction}
+            onRecordSnapshot={handleRecordSnapshot}
             onEditAsset={handleEditAsset}
             onDeleteAsset={handleDeleteAsset}
             onDeleteAssetPermanent={handleDeleteAssetPermanent}
-            onDeleteTransaction={handleDeleteTransaction}
             onClearChartAsset={() => controller.clearActiveChartAsset()}
             onToggleSidebar={toggleSidebar}
           />
@@ -466,11 +576,10 @@ const DashboardView = ({
   config, 
   activeChartAssetId,
   onAssetClick,
-  onAddTransaction,
+  onRecordSnapshot,
   onEditAsset,
   onDeleteAsset,
   onDeleteAssetPermanent,
-  onDeleteTransaction,
   onClearChartAsset,
   onToggleSidebar
 }) => (
@@ -513,12 +622,15 @@ const DashboardView = ({
           onClearChartAsset={onClearChartAsset}
         />
         
-        <TransactionLog
-          transactions={summary.transactions}
-          loading={false}
-          currency={config.currency}
-          onDeleteTransaction={onDeleteTransaction}
-        />
+        {/* Recent Value Updates */}
+        <div className="bg-white p-4 rounded-lg shadow">
+          <h2 className="text-xl font-semibold mb-4">Recent Value Updates</h2>
+          <TransactionLog
+            transactions={summary.transactions}
+            loading={false}
+            currency={config.currency}
+          />
+        </div>
       </div>
       
       <div className="lg:col-span-1 space-y-6">
@@ -540,7 +652,7 @@ const DashboardView = ({
           activeChartAssetId={activeChartAssetId}
           currency={config.currency}
           onAssetClick={onAssetClick}
-          onAddTransaction={onAddTransaction}
+          onRecordSnapshot={onRecordSnapshot}
           onEditAsset={onEditAsset}
           onDeleteAsset={onDeleteAsset}
           onDeleteAssetPermanent={onDeleteAssetPermanent}
@@ -555,12 +667,13 @@ const AssetDetailView = ({
   summary, 
   config,
   onBack,
-  onAddTransaction,
+  onRecordSnapshot,
+  onCloseFD,
   onEditAsset,
   onDeleteAsset,
   onDeleteAssetPermanent,
-  onDeleteTransaction,
-  onToggleSidebar
+  onToggleSidebar,
+  onRefresh
 }) => {
   const asset = summary.assets.find(a => a.id === assetId);
   
@@ -571,6 +684,8 @@ const AssetDetailView = ({
 
   const isInactive = AssetModel.isInactive(asset);
   const isDeleted = AssetModel.isDeleted(asset);
+  const isFD = asset.type === 'Fixed Deposit';
+  const isFDClosed = isFD && asset.metadata?.status === 'Closed';
 
   return (
     <div>
@@ -608,14 +723,28 @@ const AssetDetailView = ({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Record Snapshot Button */}
           <button 
-            onClick={() => onAddTransaction(asset.id)} 
+            onClick={() => onRecordSnapshot(asset.id)} 
             className="btn btn-primary flex items-center gap-2" 
             disabled={isInactive}
+            title="Record current value"
           >
-            <i className="fas fa-plus"></i><span>Add Transaction</span>
+            <i className="fas fa-camera"></i><span>Record Value</span>
           </button>
+          
+          {/* Close FD Button (only for active FDs) */}
+          {isFD && !isFDClosed && !isDeleted && (
+            <button 
+              onClick={() => onCloseFD(asset.id)} 
+              className="btn bg-amber-600 hover:bg-amber-700 text-white flex items-center gap-2"
+              title="Close this Fixed Deposit"
+            >
+              <i className="fas fa-lock"></i><span>Close FD</span>
+            </button>
+          )}
+          
           <button 
             onClick={() => onEditAsset(asset)} 
             className="btn btn-secondary flex items-center gap-2" 
@@ -633,7 +762,7 @@ const AssetDetailView = ({
           <button 
             onClick={() => onDeleteAssetPermanent(asset.id)} 
             className="btn bg-red-800 hover:bg-red-900 text-white flex items-center gap-2" 
-            title="Permanently delete asset and all transactions"
+            title="Permanently delete asset and all snapshots"
           >
             <i className="fas fa-trash-alt"></i><span>Delete Forever</span>
           </button>
@@ -649,6 +778,12 @@ const AssetDetailView = ({
           {isInactive && (
             <p className="text-xs text-amber-600 mt-1">
               This asset is inactive and not included in portfolio totals.
+            </p>
+          )}
+          {isFDClosed && (
+            <p className="text-xs text-green-600 mt-1">
+              <i className="fas fa-check-circle mr-1"></i>
+              This Fixed Deposit has been closed/matured.
             </p>
           )}
         </StatCard>
@@ -690,7 +825,7 @@ const AssetDetailView = ({
           </div>
         </div>
 
-        {/* 3. Quarterly Breakdown and Transaction Log - Side by Side (FD only) */}
+        {/* 3. Quarterly Breakdown and Snapshot History - Side by Side (FD only) */}
         {asset.type === 'Fixed Deposit' && asset.metadata?.interestRate && asset.metadata?.maturityDate ? (
           <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
             {/* Quarterly Breakdown - Takes more space */}
@@ -702,38 +837,24 @@ const AssetDetailView = ({
               />
             </div>
             
-            {/* Transaction Log - Takes less space */}
+            {/* Snapshot History - Takes less space */}
             <div className="xl:col-span-2">
-              <div className="bg-white p-6 rounded-lg shadow">
-                <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-                  <i className="fas fa-list text-blue-600"></i>
-                  Transaction Log
-                </h2>
-                <TransactionLog
-                  transactions={summary.transactions}
-                  loading={false}
-                  currency={config.currency}
-                  forAssetId={assetId}
-                  onDeleteTransaction={onDeleteTransaction}
-                />
-              </div>
+              <SnapshotHistory
+                assetId={assetId}
+                assetType={asset.type}
+                currency={config.currency}
+                onRefresh={onRefresh}
+              />
             </div>
           </div>
         ) : (
-          /* Transaction Log Full Width for other asset types */
-          <div className="bg-white p-6 rounded-lg shadow">
-            <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-              <i className="fas fa-list text-blue-600"></i>
-              Transaction Log
-            </h2>
-            <TransactionLog
-              transactions={summary.transactions}
-              loading={false}
-              currency={config.currency}
-              forAssetId={assetId}
-              onDeleteTransaction={onDeleteTransaction}
-            />
-          </div>
+          /* Snapshot History Full Width for other asset types */
+          <SnapshotHistory
+            assetId={assetId}
+            assetType={asset.type}
+            currency={config.currency}
+            onRefresh={onRefresh}
+          />
         )}
       </main>
     </div>

@@ -1,8 +1,11 @@
 package com.invtracker.api.controller;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,6 +62,44 @@ public class GlobalExceptionHandler {
         response.put("errors", errors);
         
         return ResponseEntity.badRequest().body(response);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleConstraintViolation(ConstraintViolationException ex) {
+        Map<String, String> errors = new HashMap<>();
+        for (ConstraintViolation<?> violation : ex.getConstraintViolations()) {
+            String fieldName = violation.getPropertyPath().toString();
+            String errorMessage = violation.getMessage();
+            errors.put(fieldName, errorMessage);
+        }
+
+        log.warn("Constraint violation: {}", errors);
+        
+        Map<String, Object> response = errorResponse(
+            HttpStatus.BAD_REQUEST.value(),
+            "Validation Failed",
+            "One or more fields have validation errors"
+        );
+        response.put("errors", errors);
+        
+        return ResponseEntity.badRequest().body(response);
+    }
+
+    @ExceptionHandler(TransactionSystemException.class)
+    public ResponseEntity<Map<String, Object>> handleTransactionException(TransactionSystemException ex) {
+        Throwable rootCause = ex.getRootCause();
+        
+        // Check if root cause is ConstraintViolationException
+        if (rootCause instanceof ConstraintViolationException) {
+            return handleConstraintViolation((ConstraintViolationException) rootCause);
+        }
+        
+        log.error("Transaction error", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse(
+            HttpStatus.INTERNAL_SERVER_ERROR.value(),
+            "Transaction Error",
+            rootCause != null ? rootCause.getMessage() : "A database transaction error occurred"
+        ));
     }
 
     @ExceptionHandler(Exception.class)

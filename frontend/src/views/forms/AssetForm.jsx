@@ -1,10 +1,13 @@
 /**
  * AssetForm Component - Form for creating/editing assets
  * Part of the View layer in MVC architecture
+ * 
+ * Uses asset-specific field components for cleaner separation of concerns
  */
 
 import React, { useState, useEffect } from 'react';
-import AssetModel from '../../models/AssetModel.js';
+import { StockFields, MutualFundFields, FixedDepositFields, BankAccountFields } from './fields';
+import { getAssetConfig, getAssetTypes } from '../../models/assetTypes';
 
 const AssetForm = ({ 
   asset = null, 
@@ -15,7 +18,6 @@ const AssetForm = ({
   const [formData, setFormData] = useState({
     name: '',
     type: 'Bank Account',
-    amount: '',
     date: new Date().toISOString().split('T')[0],
     metadata: {}
   });
@@ -29,7 +31,6 @@ const AssetForm = ({
       setFormData({
         name: asset.name || '',
         type: asset.type || 'Bank Account',
-        amount: asset.currentValue || '',
         date: asset.createdAt ? new Date(asset.createdAt).toISOString().split('T')[0] : '',
         metadata: asset.metadata || {}
       });
@@ -70,14 +71,24 @@ const AssetForm = ({
     e.preventDefault();
     setErrors([]);
 
-    // Validate form data
-    const validation = AssetModel.validateAssetData({
-      ...formData,
-      editMode: isEditMode
-    });
+    // Common validation
+    const validationErrors = [];
+    if (!formData.name?.trim()) {
+      validationErrors.push('Asset name is required');
+    }
+    if (!formData.type) {
+      validationErrors.push('Asset type is required');
+    }
 
-    if (!validation.isValid) {
-      setErrors(validation.errors);
+    // Type-specific validation
+    const config = getAssetConfig(formData.type);
+    if (config) {
+      const typeErrors = config.validate(formData, isEditMode);
+      validationErrors.push(...typeErrors);
+    }
+
+    if (validationErrors.length > 0) {
+      setErrors(validationErrors);
       return;
     }
 
@@ -88,153 +99,44 @@ const AssetForm = ({
     }
   };
 
-  const renderMetadataFields = () => {
+  /**
+   * Render the asset-type specific fields
+   */
+  const renderTypeFields = () => {
+    const props = {
+      metadata: formData.metadata,
+      onChange: handleInputChange,
+      isEditMode
+    };
+
     switch (assetType) {
       case 'Stock':
-        return (
-          <>
-            <div>
-              <label htmlFor="metadata.ticker">Ticker Symbol</label>
-              <input
-                name="metadata.ticker"
-                id="metadata.ticker"
-                value={formData.metadata.ticker || ''}
-                onChange={handleInputChange}
-                required
-              />
-            </div>
-            {!isEditMode && (
-              <>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="metadata.quantity">Quantity</label>
-                    <input
-                      type="number"
-                      name="metadata.quantity"
-                      id="metadata.quantity"
-                      value={formData.metadata.quantity || ''}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="metadata.stockValueUSD">Stock Price (USD)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      name="metadata.stockValueUSD"
-                      id="metadata.stockValueUSD"
-                      value={formData.metadata.stockValueUSD || ''}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="metadata.usdToINRRate">USD to INR Rate</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    name="metadata.usdToINRRate"
-                    id="metadata.usdToINRRate"
-                    value={formData.metadata.usdToINRRate || ''}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </div>
-              </>
-            )}
-          </>
-        );
-
-      case 'Fixed Deposit':
-        return (
-          <>
-            <div>
-              <label htmlFor="metadata.interestRate">Interest Rate (%)</label>
-              <input
-                type="number"
-                step="0.01"
-                name="metadata.interestRate"
-                id="metadata.interestRate"
-                value={formData.metadata.interestRate || ''}
-                onChange={handleInputChange}
-              />
-            </div>
-            <div>
-              <label htmlFor="metadata.maturityDate">Maturity Date</label>
-              <input
-                type="date"
-                name="metadata.maturityDate"
-                id="metadata.maturityDate"
-                value={formData.metadata.maturityDate || ''}
-                onChange={handleInputChange}
-              />
-            </div>
-            <div>
-              <label htmlFor="metadata.status">Status</label>
-              <select
-                name="metadata.status"
-                id="metadata.status"
-                value={formData.metadata.status || 'Active'}
-                onChange={handleInputChange}
-              >
-                <option value="Active">Active</option>
-                <option value="Closed">Closed</option>
-              </select>
-            </div>
-          </>
-        );
-
+        return <StockFields {...props} />;
       case 'Mutual Fund':
-        return (
-          <>
-            <div>
-              <label htmlFor="metadata.fundHouse">Fund House</label>
-              <input
-                name="metadata.fundHouse"
-                id="metadata.fundHouse"
-                value={formData.metadata.fundHouse || ''}
-                onChange={handleInputChange}
-              />
-            </div>
-            {!isEditMode && (
-              <>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="metadata.units">Units</label>
-                    <input
-                      type="number"
-                      step="0.001"
-                      name="metadata.units"
-                      id="metadata.units"
-                      value={formData.metadata.units || ''}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="metadata.nav">NAV per Unit</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      name="metadata.nav"
-                      id="metadata.nav"
-                      value={formData.metadata.nav || ''}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-          </>
-        );
-
+        return <MutualFundFields {...props} />;
+      case 'Fixed Deposit':
+        return <FixedDepositFields {...props} />;
+      case 'Bank Account':
+        return <BankAccountFields {...props} />;
       default:
         return null;
     }
   };
+
+  /**
+   * Get date field config for current asset type
+   */
+  const getDateFieldConfig = () => {
+    const config = getAssetConfig(assetType);
+    if (!config || !config.showDateField || isEditMode) {
+      return null;
+    }
+    return {
+      label: config.dateFieldLabel || 'Date',
+    };
+  };
+
+  const dateConfig = getDateFieldConfig();
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -268,67 +170,39 @@ const AssetForm = ({
         </div>
       )}
 
+      {/* Common fields */}
       <div>
-        <label htmlFor="name">Asset Name</label>
+        <label htmlFor="name">Asset Name *</label>
         <input
           name="name"
           id="name"
           value={formData.name}
           onChange={handleInputChange}
+          placeholder="Enter asset name"
           required
         />
       </div>
 
       <div>
-        <label htmlFor="type">Asset Type</label>
+        <label htmlFor="type">Asset Type *</label>
         <select
           name="type"
           id="type"
           value={assetType}
           onChange={handleTypeChange}
+          disabled={isEditMode}
           required
         >
-          {['Bank Account', 'Stock', 'Mutual Fund', 'Fixed Deposit'].map(type => (
-            <option key={type} value={type}>
-              {type.replace(/([A-Z])/g, ' $1').trim()}
-            </option>
+          {getAssetTypes().map(type => (
+            <option key={type} value={type}>{type}</option>
           ))}
         </select>
       </div>
 
-      {!(assetType === 'Stock' && !isEditMode) && !(assetType === 'Mutual Fund' && !isEditMode) && (
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="amount">Initial Amount</label>
-            <input
-              type="number"
-              step="0.01"
-              name="amount"
-              id="amount"
-              value={formData.amount}
-              onChange={handleInputChange}
-              disabled={isEditMode}
-              required={!isEditMode}
-            />
-          </div>
-          <div>
-            <label htmlFor="date">Start Date</label>
-            <input
-              type="date"
-              name="date"
-              id="date"
-              value={formData.date}
-              onChange={handleInputChange}
-              disabled={isEditMode}
-              required
-            />
-          </div>
-        </div>
-      )}
-
-      {(assetType === 'Stock' || assetType === 'Mutual Fund') && !isEditMode && (
+      {/* Date field (shown for all types when creating) */}
+      {dateConfig && (
         <div>
-          <label htmlFor="date">Start Date</label>
+          <label htmlFor="date">{dateConfig.label}</label>
           <input
             type="date"
             name="date"
@@ -340,8 +214,10 @@ const AssetForm = ({
         </div>
       )}
 
-      {renderMetadataFields()}
+      {/* Type-specific fields */}
+      {renderTypeFields()}
 
+      {/* Form actions */}
       <div className="flex justify-end gap-4 pt-4">
         <button
           type="button"

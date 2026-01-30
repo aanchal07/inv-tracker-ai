@@ -15,7 +15,7 @@ const AssetGroupsPage = ({
   onAssetClick,
   onEditAsset,
   onDeleteAsset,
-  onAddTransaction 
+  onRecordSnapshot 
 }) => {
   const [expandedGroups, setExpandedGroups] = useState(new Set(['Stock', 'Fixed Deposit', 'Bank Account']));
 
@@ -174,16 +174,18 @@ const AssetGroupsPage = ({
 
                         {!isInactive && (
                           <div className="flex items-center gap-2">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onAddTransaction(asset.id);
-                              }}
-                              className="text-gray-400 hover:text-green-500 text-sm p-1"
-                              title="Add Transaction"
-                            >
-                              <i className="fas fa-plus-circle"></i>
-                            </button>
+                            {onRecordSnapshot && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onRecordSnapshot(asset.id);
+                                }}
+                                className="text-gray-400 hover:text-green-500 text-sm p-1"
+                                title="Record Value Snapshot"
+                              >
+                                <i className="fas fa-camera"></i>
+                              </button>
+                            )}
                             
                             <button
                               onClick={(e) => {

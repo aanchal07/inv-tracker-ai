@@ -130,9 +130,15 @@ public class FixedDepositCalculator {
     public Money calculateCurrentValue(FixedDepositDetails fd) {
         Objects.requireNonNull(fd, "Fixed deposit details cannot be null");
         
-        LocalDate effectiveEndDate = LocalDate.now();
+        LocalDate today = LocalDate.now();
+        LocalDate effectiveEndDate = today;
         if (effectiveEndDate.isAfter(fd.getMaturityDate())) {
             effectiveEndDate = fd.getMaturityDate();
+        }
+        
+        // If effective end date is before or equal to start date, return principal (no interest accrued yet)
+        if (effectiveEndDate.isBefore(fd.getStartDate()) || effectiveEndDate.isEqual(fd.getStartDate())) {
+            return Money.of(fd.getPrincipal(), "INR");
         }
         
         return calculateMaturityAmount(

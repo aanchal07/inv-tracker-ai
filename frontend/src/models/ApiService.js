@@ -25,14 +25,35 @@ class ApiService {
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
+        let errorData;
+        try {
+          errorData = await response.json();
+        } catch (e) {
+          // If response is not JSON, create a generic error
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+        
+        // Handle validation errors with field-specific messages
+        if (errorData.errors && typeof errorData.errors === 'object') {
+          const errorMessages = Object.entries(errorData.errors)
+            .map(([field, msg]) => `${field}: ${msg}`)
+            .join(', ');
+          throw new Error(errorMessages || errorData.message || `Validation failed`);
+        }
+        
+        // Use the message from error response, or fallback
+        throw new Error(errorData.message || errorData.error || `HTTP error! status: ${response.status}`);
       }
 
       if (response.status === 204) return null;
       return response.json();
     } catch (err) {
       console.error(`API Fetch Error (${endpoint}):`, err);
+      // Don't append "Is the backend server running?" for validation errors (4xx)
+      // Only append for network/connection errors
+      if (err.message.includes('HTTP error!') || err.message.includes('Validation')) {
+        throw err; // Re-throw as-is for HTTP/validation errors
+      }
       throw new Error(err.message + ". Is the backend server running?");
     }
   }

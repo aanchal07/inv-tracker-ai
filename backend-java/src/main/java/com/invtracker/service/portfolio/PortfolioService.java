@@ -67,8 +67,15 @@ public class PortfolioService {
                 snapshotDate = latestSnapshot.get().getRecordedDate();
             } else if (asset.getAssetType() == AssetType.FIXED_DEPOSIT) {
                 // For FD without snapshot, calculate current value
-                assetValue = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
-                snapshotDate = LocalDate.now();
+                try {
+                    assetValue = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
+                    snapshotDate = LocalDate.now();
+                } catch (IllegalArgumentException e) {
+                    // FD has invalid dates - use principal as fallback
+                    log.warn("FD {} has invalid dates, using principal as value: {}", asset.getName(), e.getMessage());
+                    assetValue = asset.getFixedDepositDetails().getPrincipal();
+                    snapshotDate = LocalDate.now();
+                }
             } else {
                 continue; // Skip assets without snapshots
             }
@@ -146,7 +153,13 @@ public class PortfolioService {
             if (snapshot.isPresent()) {
                 value = snapshot.get().getValueInr();
             } else if (asset.getAssetType() == AssetType.FIXED_DEPOSIT) {
-                value = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
+                try {
+                    value = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
+                } catch (IllegalArgumentException e) {
+                    // FD has invalid dates - use principal as fallback
+                    log.warn("FD {} has invalid dates in distribution, using principal: {}", asset.getName(), e.getMessage());
+                    value = asset.getFixedDepositDetails().getPrincipal();
+                }
             } else {
                 continue;
             }

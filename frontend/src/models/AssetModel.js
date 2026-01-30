@@ -3,9 +3,16 @@
  * Part of the Model layer in MVC architecture
  * 
  * Updated for Java Backend API
+ * Uses asset type configs for validation and transformation
  */
 
 import ApiService from './ApiService.js';
+import { 
+  getAssetConfig, 
+  toBackendType, 
+  toFrontendType,
+  assetTypeConfigs 
+} from './assetTypes';
 
 class AssetModel {
   /**
@@ -33,7 +40,6 @@ class AssetModel {
    * @returns {Promise<Object>} Created asset
    */
   static async create(assetData) {
-    // Transform frontend format to Java backend format
     const requestData = this.transformToBackendFormat(assetData);
     return await ApiService.post('/api/assets', requestData);
   }
@@ -150,81 +156,22 @@ class AssetModel {
 
   /**
    * Transform frontend asset data to Java backend format
+   * Uses asset type configs for type-specific transformations
    * @param {Object} frontendData - Frontend asset data format
    * @returns {Object} Backend request format
    */
   static transformToBackendFormat(frontendData) {
-    const typeMap = {
-      'Stock': 'STOCK',
-      'Mutual Fund': 'MUTUAL_FUND',
-      'Fixed Deposit': 'FIXED_DEPOSIT',
-      'Bank Account': 'BANK_ACCOUNT',
-      'Bank': 'BANK_ACCOUNT'
-    };
-
     const backendData = {
       name: frontendData.name,
-      assetType: typeMap[frontendData.type] || frontendData.type,
+      assetType: toBackendType(frontendData.type),
       notes: frontendData.notes
     };
 
-    // Add type-specific fields from metadata
-    const meta = frontendData.metadata || {};
-    
-    switch (backendData.assetType) {
-      case 'STOCK':
-        backendData.ticker = meta.ticker || meta.symbol || frontendData.name;
-        backendData.exchange = meta.exchange;
-        // Include initial snapshot data for stock
-        if (meta.quantity && meta.quantity !== '') {
-          backendData.quantity = parseFloat(meta.quantity);
-        }
-        if (meta.stockValueUSD && meta.stockValueUSD !== '') {
-          backendData.unitPriceUsd = parseFloat(meta.stockValueUSD);
-        }
-        if (meta.usdToINRRate && meta.usdToINRRate !== '') {
-          backendData.exchangeRate = parseFloat(meta.usdToINRRate);
-        }
-        if (frontendData.date) {
-          backendData.recordedDate = frontendData.date;
-        }
-        break;
-      case 'MUTUAL_FUND':
-        backendData.fundHouse = meta.fundHouse;
-        backendData.schemeCode = meta.schemeCode;
-        backendData.schemeType = meta.schemeType || meta.category;
-        // Include initial snapshot data for mutual fund
-        if (meta.units && meta.units !== '') {
-          backendData.units = parseFloat(meta.units);
-        }
-        if (meta.nav && meta.nav !== '') {
-          backendData.navInr = parseFloat(meta.nav);
-        }
-        if (frontendData.date) {
-          backendData.recordedDate = frontendData.date;
-        }
-        break;
-      case 'FIXED_DEPOSIT':
-        backendData.bankName = meta.bankName || meta.bank;
-        backendData.principal = meta.principal || meta.amount;
-        backendData.interestRate = meta.interestRate || meta.rate;
-        backendData.compoundingFreq = meta.compoundingFreq || 'QUARTERLY';
-        backendData.startDate = meta.startDate || meta.depositDate;
-        backendData.maturityDate = meta.maturityDate;
-        break;
-      case 'BANK_ACCOUNT':
-        backendData.bankName = meta.bankName || meta.bank || frontendData.name;
-        backendData.accountType = meta.accountType || 'SAVINGS';
-        backendData.accountNumberHint = meta.accountNumber?.slice(-4);
-        backendData.ifscCode = meta.ifscCode;
-        // Include initial balance and date for creating first snapshot
-        if (frontendData.amount) {
-          backendData.initialBalance = parseFloat(frontendData.amount);
-        }
-        if (frontendData.date) {
-          backendData.recordedDate = frontendData.date;
-        }
-        break;
+    // Get type-specific config and apply its transformation
+    const config = getAssetConfig(frontendData.type);
+    if (config && config.toBackend) {
+      const typeSpecificData = config.toBackend(frontendData);
+      Object.assign(backendData, typeSpecificData);
     }
 
     return backendData;
@@ -232,38 +179,28 @@ class AssetModel {
 
   /**
    * Transform backend asset to frontend format for display
+   * Uses asset type configs for type-specific transformations
    * @param {Object} backendAsset - Backend asset format
    * @returns {Object} Frontend display format
    */
   static transformToFrontendFormat(backendAsset) {
-    const typeMap = {
-      'STOCK': 'Stock',
-      'MUTUAL_FUND': 'Mutual Fund',
-      'FIXED_DEPOSIT': 'Fixed Deposit',
-      'BANK_ACCOUNT': 'Bank Account'
-    };
+    const frontendType = toFrontendType(backendAsset.assetType);
+    
+    // Get type-specific metadata from config
+    const config = getAssetConfig(backendAsset.assetType);
+    const metadata = config && config.toFrontendMetadata 
+      ? config.toFrontendMetadata(backendAsset)
+      : {};
 
     return {
       _id: backendAsset.id,
       id: backendAsset.id,
       name: backendAsset.name,
-      type: typeMap[backendAsset.assetType] || backendAsset.assetType,
+      type: frontendType,
       status: backendAsset.status,
       currentValue: backendAsset.currentValue || 0,
       currency: backendAsset.currency || 'INR',
-      metadata: {
-        ticker: backendAsset.ticker,
-        exchange: backendAsset.exchange,
-        fundHouse: backendAsset.fundHouse,
-        schemeCode: backendAsset.schemeCode,
-        schemeType: backendAsset.schemeType,
-        bankName: backendAsset.bankName,
-        principal: backendAsset.principal,
-        interestRate: backendAsset.interestRate,
-        startDate: backendAsset.startDate,
-        maturityDate: backendAsset.maturityDate,
-        accountType: backendAsset.accountType
-      },
+      metadata,
       createdAt: backendAsset.createdAt,
       updatedAt: backendAsset.updatedAt,
       notes: backendAsset.notes
@@ -272,50 +209,29 @@ class AssetModel {
 
   /**
    * Validate asset data before submission
+   * Uses asset type configs for type-specific validation
    * @param {Object} assetData - Asset data to validate
    * @returns {Object} Validation result {isValid: boolean, errors: array}
    */
   static validateAssetData(assetData) {
     const errors = [];
+    const type = assetData.type || assetData.assetType;
 
+    // Common validation
     if (!assetData.name?.trim()) {
       errors.push('Asset name is required');
     }
 
-    if (!assetData.type && !assetData.assetType) {
+    if (!type) {
       errors.push('Asset type is required');
     }
 
-    const type = assetData.type || assetData.assetType;
-
-    // Stock-specific validation
-    if ((type === 'Stock' || type === 'STOCK') && !assetData.editMode) {
-      if (!assetData.metadata?.ticker && !assetData.ticker) {
-        errors.push('Ticker symbol is required for stocks');
-      }
+    // Type-specific validation from config
+    const config = getAssetConfig(type);
+    if (config && config.validate) {
+      const typeErrors = config.validate(assetData, assetData.editMode);
+      errors.push(...typeErrors);
     }
-
-    // Fixed Deposit validation
-    if (type === 'Fixed Deposit' || type === 'FIXED_DEPOSIT') {
-      const meta = assetData.metadata || assetData;
-      if (!meta.principal || meta.principal <= 0) {
-        errors.push('Principal amount is required for fixed deposits');
-      }
-      if (!meta.interestRate || meta.interestRate <= 0 || meta.interestRate > 50) {
-        errors.push('Interest rate must be between 0 and 50%');
-      }
-      if (!meta.startDate) {
-        errors.push('Start date is required for fixed deposits');
-      }
-      if (!meta.maturityDate) {
-        errors.push('Maturity date is required for fixed deposits');
-      }
-    }
-
-    // Bank Account validation
-    // Note: bankName will fallback to asset name in transformToBackendFormat,
-    // so we don't need to validate it here as long as asset name is provided
-    // (which is already validated above)
 
     return {
       isValid: errors.length === 0,
@@ -344,18 +260,13 @@ class AssetModel {
 
   /**
    * Get asset type icon class
+   * Uses asset type configs
    * @param {string} type - Asset type
    * @returns {string} FontAwesome icon class
    */
   static getAssetIcon(type) {
-    const iconMap = {
-      'Bank': 'fa-building-columns',
-      'Bank Account': 'fa-building-columns',
-      'Stock': 'fa-chart-line',
-      'Mutual Fund': 'fa-layer-group',
-      'Fixed Deposit': 'fa-piggy-bank'
-    };
-    return iconMap[type] || 'fa-question';
+    const config = getAssetConfig(type);
+    return config ? config.icon : 'fa-question';
   }
 }
 

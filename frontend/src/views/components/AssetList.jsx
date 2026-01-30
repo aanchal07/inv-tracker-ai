@@ -14,7 +14,7 @@ const AssetList = ({
   activeChartAssetId,
   currency,
   onAssetClick,
-  onAddTransaction,
+  onRecordSnapshot,
   onEditAsset,
   onDeleteAsset,
   onDeleteAssetPermanent
@@ -72,13 +72,13 @@ const AssetList = ({
                       className="flex items-center justify-end gap-3 mt-1 text-gray-500 text-xs" 
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {!isInactive && (
+                      {!isInactive && onRecordSnapshot && (
                         <button
-                          onClick={() => onAddTransaction(asset.id)}
+                          onClick={() => onRecordSnapshot(asset.id)}
                           className="hover:text-green-500"
-                          title="Add Transaction"
+                          title="Record Value Snapshot"
                         >
-                          <i className="fas fa-plus-circle" />
+                          <i className="fas fa-camera" />
                         </button>
                       )}
                       
@@ -103,7 +103,7 @@ const AssetList = ({
                       <button
                         onClick={() => onDeleteAssetPermanent(asset.id)}
                         className="hover:text-red-800"
-                        title="Permanently Delete Asset and All Transactions"
+                        title="Permanently Delete Asset and All Snapshots"
                       >
                         <i className="fas fa-trash-alt" />
                       </button>

@@ -76,25 +76,54 @@ class AppController {
 
   /**
    * Load initial application data
+   * More resilient - tries to load data but doesn't block the UI if it fails
    */
   async initialize() {
     this.setState({ error: null, loading: true });
     
     try {
       const [summaryData, configData] = await Promise.all([
-        AssetModel.getSummary(),
-        ConfigModel.get()
+        AssetModel.getSummary().catch(err => {
+          console.warn('Failed to load summary:', err);
+          // Return empty summary instead of failing completely
+          return {
+            totalValue: 0,
+            totalAssets: 0,
+            bestPerformer: { name: 'N/A' },
+            assets: [],
+            transactions: [],
+            distribution: []
+          };
+        }),
+        ConfigModel.get().catch(err => {
+          console.warn('Failed to load config:', err);
+          // Return default config instead of failing completely
+          return { currency: 'INR' };
+        })
       ]);
       
       this.setState({
         summary: summaryData,
         config: configData,
-        loading: false
+        loading: false,
+        error: null // Clear any previous errors on successful load
       });
     } catch (err) {
+      // Only set error if both requests fail completely
+      console.error('Initialization error:', err);
       this.setState({
         error: err.message,
-        loading: false
+        loading: false,
+        // Still try to set defaults so UI can render
+        summary: this.state.summary || {
+          totalValue: 0,
+          totalAssets: 0,
+          bestPerformer: { name: 'N/A' },
+          assets: [],
+          transactions: [],
+          distribution: []
+        },
+        config: this.state.config || { currency: 'INR' }
       });
     }
   }

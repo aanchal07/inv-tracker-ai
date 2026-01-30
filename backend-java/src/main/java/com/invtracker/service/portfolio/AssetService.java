@@ -127,6 +127,11 @@ public class AssetService {
                                      LocalDate startDate, LocalDate maturityDate, String notes) {
         validateUniqueAsset(name, AssetType.FIXED_DEPOSIT);
 
+        // Validate dates before creating entity
+        if (maturityDate != null && startDate != null && !maturityDate.isAfter(startDate)) {
+            throw new IllegalArgumentException("Maturity date must be after start date");
+        }
+
         Asset asset = Asset.builder()
             .name(name)
             .assetType(AssetType.FIXED_DEPOSIT)
@@ -430,14 +435,28 @@ public class AssetService {
             }
             case FIXED_DEPOSIT -> {
                 // For FD, we always create a snapshot as the value can be calculated from FD details
-                BigDecimal currentValue = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
-                yield ValueSnapshot.builder()
-                    .asset(asset)
-                    .recordedDate(snapshotDate)
-                    .fdCurrentValue(currentValue)
-                    .valueInr(currentValue)
-                    .notes(notes != null ? notes : "Initial snapshot")
-                    .build();
+                try {
+                    BigDecimal currentValue = fdCalculator.calculateCurrentValue(asset.getFixedDepositDetails()).getAmount();
+                    yield ValueSnapshot.builder()
+                        .asset(asset)
+                        .recordedDate(snapshotDate)
+                        .fdCurrentValue(currentValue)
+                        .valueInr(currentValue)
+                        .notes(notes != null ? notes : "Initial snapshot")
+                        .build();
+                } catch (IllegalArgumentException e) {
+                    log.warn("Failed to calculate FD current value for asset {}: {}. Using principal as fallback.", 
+                        asset.getName(), e.getMessage());
+                    // Fallback to principal if calculation fails (e.g., invalid dates)
+                    BigDecimal principal = asset.getFixedDepositDetails().getPrincipal();
+                    yield ValueSnapshot.builder()
+                        .asset(asset)
+                        .recordedDate(snapshotDate)
+                        .fdCurrentValue(principal)
+                        .valueInr(principal)
+                        .notes(notes != null ? notes : "Initial snapshot (calculation failed: " + e.getMessage() + ")")
+                        .build();
+                }
             }
         };
 
