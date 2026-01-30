@@ -57,6 +57,22 @@ public class AssetService {
     }
 
     /**
+     * Get all assets (including inactive) with details eagerly loaded.
+     */
+    @Transactional(readOnly = true)
+    public List<Asset> getAllAssetsWithDetails() {
+        return assetRepository.findAllWithDetails();
+    }
+
+    /**
+     * Get all inactive (CLOSED or DELETED) assets with details eagerly loaded.
+     */
+    @Transactional(readOnly = true)
+    public List<Asset> getAllInactiveAssetsWithDetails() {
+        return assetRepository.findAllInactiveWithDetails();
+    }
+
+    /**
      * Get asset by ID.
      */
     @Transactional(readOnly = true)
@@ -229,6 +245,20 @@ public class AssetService {
         asset.delete();
         assetRepository.save(asset);
         log.info("Asset deleted: {} ({})", asset.getName(), assetId);
+    }
+
+    /**
+     * Restore a deleted asset back to ACTIVE status.
+     */
+    @Transactional
+    public Asset restoreAsset(UUID assetId) {
+        Asset asset = findAssetOrThrow(assetId);
+        if (asset.getStatus() != AssetStatus.DELETED) {
+            throw new IllegalArgumentException("Asset is not deleted and cannot be restored");
+        }
+        asset.setStatus(AssetStatus.ACTIVE);
+        log.info("Asset restored: {} ({})", asset.getName(), assetId);
+        return assetRepository.save(asset);
     }
 
     /**

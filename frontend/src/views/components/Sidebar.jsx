@@ -12,6 +12,7 @@ const Sidebar = ({
   onNavigateToDashboard, 
   onNavigateToCapitalGains, 
   onNavigateToAssetGroups,
+  onNavigateToArchivedAssets,
   onNavigateToImport,
   onNavigateToBankAccountImport,
   onNavigateToStockImport,
@@ -59,6 +60,13 @@ const Sidebar = ({
       icon: 'fas fa-layer-group',
       action: onNavigateToAssetGroups,
       active: currentView === 'asset-groups'
+    },
+    {
+      id: 'archived-assets',
+      label: 'Archived Assets',
+      icon: 'fas fa-archive',
+      action: onNavigateToArchivedAssets,
+      active: currentView === 'archived-assets'
     },
     {
       type: 'divider'

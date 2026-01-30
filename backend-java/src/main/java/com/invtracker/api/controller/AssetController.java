@@ -36,15 +36,24 @@ public class AssetController {
     // ========== Asset CRUD ==========
 
     @GetMapping
-    @Operation(summary = "Get all active assets")
+    @Operation(summary = "Get all assets")
     public ResponseEntity<List<AssetDto>> getAllAssets(
-            @RequestParam(required = false) String type) {
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false, defaultValue = "false") boolean includeInactive,
+            @RequestParam(required = false, defaultValue = "false") boolean onlyInactive) {
         
         List<Asset> assets;
-        if (type != null && !type.isEmpty()) {
+        if (onlyInactive) {
+            // Return only CLOSED and DELETED assets
+            assets = assetService.getAllInactiveAssetsWithDetails();
+        } else if (type != null && !type.isEmpty()) {
             AssetType assetType = AssetType.valueOf(type.toUpperCase());
             assets = assetService.getActiveAssetsByType(assetType);
+        } else if (includeInactive) {
+            // Return all assets including inactive
+            assets = assetService.getAllAssetsWithDetails();
         } else {
+            // Default: return only active assets
             assets = assetService.getAllActiveAssetsWithDetails();
         }
 
@@ -175,6 +184,15 @@ public class AssetController {
     public ResponseEntity<Void> deleteAsset(@PathVariable UUID id) {
         assetService.deleteAsset(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/restore")
+    @Operation(summary = "Restore a deleted asset")
+    public ResponseEntity<AssetDto> restoreAsset(@PathVariable UUID id) {
+        Asset asset = assetService.restoreAsset(id);
+        var snapshot = assetService.getLatestSnapshot(id).orElse(null);
+        
+        return ResponseEntity.ok(AssetDto.fromEntity(asset, snapshot));
     }
 
     @DeleteMapping("/{id}/permanent")

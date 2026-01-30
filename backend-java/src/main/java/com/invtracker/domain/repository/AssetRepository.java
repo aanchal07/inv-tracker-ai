@@ -77,6 +77,29 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     List<Asset> findAllActiveWithDetails();
 
     /**
+     * Find all assets (including inactive) with their details eagerly loaded.
+     */
+    @Query("SELECT DISTINCT a FROM Asset a " +
+           "LEFT JOIN FETCH a.stockDetails " +
+           "LEFT JOIN FETCH a.mutualFundDetails " +
+           "LEFT JOIN FETCH a.fixedDepositDetails " +
+           "LEFT JOIN FETCH a.bankAccountDetails " +
+           "ORDER BY a.status, a.name")
+    List<Asset> findAllWithDetails();
+
+    /**
+     * Find all inactive (CLOSED or DELETED) assets with their details eagerly loaded.
+     */
+    @Query("SELECT DISTINCT a FROM Asset a " +
+           "LEFT JOIN FETCH a.stockDetails " +
+           "LEFT JOIN FETCH a.mutualFundDetails " +
+           "LEFT JOIN FETCH a.fixedDepositDetails " +
+           "LEFT JOIN FETCH a.bankAccountDetails " +
+           "WHERE a.status IN ('CLOSED', 'DELETED') " +
+           "ORDER BY a.status, a.name")
+    List<Asset> findAllInactiveWithDetails();
+
+    /**
      * Find asset by ID with details eagerly loaded.
      */
     @Query("SELECT a FROM Asset a " +

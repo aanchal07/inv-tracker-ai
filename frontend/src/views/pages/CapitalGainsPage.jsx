@@ -1,9 +1,35 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import StatCard from '../components/StatCard.jsx';
 import ConfigModel from '../../models/ConfigModel.js';
 import CalculationService from '../../models/CalculationService.js';
+import AssetModel from '../../models/AssetModel.js';
 
 const CapitalGainsPage = ({ summary, config, onBack }) => {
+  // State for all FDs including closed ones
+  const [allAssets, setAllAssets] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch all assets including inactive (closed FDs) using legacy format
+  useEffect(() => {
+    const fetchAllAssets = async () => {
+      try {
+        // Use legacy endpoint which returns properly formatted data with metadata
+        const assets = await AssetModel.getAllIncludingInactiveLegacy();
+        console.log('Capital Gains: Loaded assets:', assets);
+        console.log('Capital Gains: FDs found:', assets?.filter(a => a.type === 'Fixed Deposit'));
+        setAllAssets(assets || []);
+      } catch (error) {
+        console.error('Error fetching all assets:', error);
+        // Fall back to summary assets if fetch fails
+        console.log('Capital Gains: Falling back to summary assets:', summary.assets);
+        setAllAssets(summary.assets || []);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchAllAssets();
+  }, [summary.assets]);
+
   // Get current financial year
   const getCurrentFinancialYear = () => {
     const now = new Date();
@@ -21,26 +47,28 @@ const CapitalGainsPage = ({ summary, config, onBack }) => {
   const currentFY = getCurrentFinancialYear();
   const fyLabel = `FY ${currentFY.start}-${currentFY.end}`;
 
-  // Filter Fixed Deposits
-  const fixedDeposits = summary.assets.filter(asset => 
+  // Filter Fixed Deposits - include both ACTIVE and CLOSED FDs
+  // (closed FDs still earned interest during the financial year)
+  const fixedDeposits = allAssets.filter(asset => 
     asset.type === 'Fixed Deposit' && 
+    asset.metadata?.principal &&
     asset.metadata?.interestRate && 
     asset.metadata?.maturityDate
   );
 
   // Calculate quarterly data for each FD
   const fdQuarterlyData = fixedDeposits.map(asset => {
-    // Find the initial transaction to get principal
-    const initialTransaction = summary.transactions
-      .filter(tx => tx.assetId === asset.id && tx.type === 'Credit')
-      .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+    // Get principal directly from FD metadata (stored in FixedDepositDetails)
+    const principal = parseFloat(asset.metadata.principal);
+    
+    if (!principal || principal <= 0) return null;
 
-    if (!initialTransaction) return null;
-
-    const principal = initialTransaction.amount;
     const interestRate = parseFloat(asset.metadata.interestRate);
-    const startDate = new Date(asset.createdAt);
+    const startDate = asset.metadata.startDate 
+      ? new Date(asset.metadata.startDate) 
+      : new Date(asset.createdAt);
     const maturityDate = new Date(asset.metadata.maturityDate);
+    const isClosed = asset.metadata?.status === 'Closed' || asset.status === 'CLOSED';
 
     // Calculate quarterly breakdown
     const quarterlyBreakdown = CalculationService.calculateQuarterlyInterest(
@@ -69,7 +97,8 @@ const CapitalGainsPage = ({ summary, config, onBack }) => {
       interestRate,
       quarterlyData,
       startDate,
-      maturityDate
+      maturityDate,
+      isClosed
     };
   }).filter(Boolean);
 
@@ -83,6 +112,17 @@ const CapitalGainsPage = ({ summary, config, onBack }) => {
     acc.totalPrincipal += fd.principal;
     return acc;
   }, { Q1: 0, Q2: 0, Q3: 0, Q4: 0, total: 0, totalPrincipal: 0 });
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6 flex items-center justify-center">
+        <div className="text-center">
+          <i className="fas fa-spinner fa-spin text-3xl text-blue-600 mb-4"></i>
+          <p className="text-gray-600">Loading capital gains data...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -133,6 +173,11 @@ const CapitalGainsPage = ({ summary, config, onBack }) => {
             <div className="text-center py-8 text-gray-500">
               <i className="fas fa-info-circle text-3xl mb-3"></i>
               <p>No Fixed Deposits found for {fyLabel}</p>
+              {allAssets.length > 0 && (
+                <p className="text-xs mt-2">
+                  Found {allAssets.length} total assets, {fixedDeposits.length} FDs (missing principal/rate/maturity data)
+                </p>
+              )}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -151,10 +196,17 @@ const CapitalGainsPage = ({ summary, config, onBack }) => {
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {fdQuarterlyData.map((fd, index) => (
-                    <tr key={index} className="hover:bg-gray-50">
+                    <tr key={index} className={`hover:bg-gray-50 ${fd.isClosed ? 'bg-gray-50' : ''}`}>
                       <td className="px-4 py-3">
                         <div>
-                          <div className="font-medium text-gray-900">{fd.asset.name}</div>
+                          <div className="font-medium text-gray-900 flex items-center gap-2">
+                            {fd.asset.name}
+                            {fd.isClosed && (
+                              <span className="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full">
+                                Closed
+                              </span>
+                            )}
+                          </div>
                           <div className="text-xs text-gray-500">
                             {new Date(fd.startDate).toLocaleDateString()} - {new Date(fd.maturityDate).toLocaleDateString()}
                           </div>

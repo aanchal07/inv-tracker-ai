@@ -85,6 +85,29 @@ public class LegacySummaryController {
     }
 
     /**
+     * Get all assets in legacy format including inactive ones.
+     * Useful for Capital Gains report which needs closed FDs.
+     */
+    @GetMapping("/assets-legacy")
+    @Operation(summary = "Get all assets in legacy format (including inactive)")
+    public ResponseEntity<List<Map<String, Object>>> getAllAssetsLegacy(
+            @RequestParam(required = false, defaultValue = "false") boolean includeInactive) {
+        
+        List<Asset> assets;
+        if (includeInactive) {
+            assets = assetService.getAllAssetsWithDetails();
+        } else {
+            assets = assetService.getAllActiveAssetsWithDetails();
+        }
+        
+        List<Map<String, Object>> assetsList = assets.stream()
+            .map(this::transformAssetToLegacyFormat)
+            .collect(Collectors.toList());
+        
+        return ResponseEntity.ok(assetsList);
+    }
+
+    /**
      * Get chart data in the legacy format (date -> value object).
      */
     @GetMapping("/chart-data")

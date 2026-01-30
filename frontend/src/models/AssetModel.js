@@ -92,6 +92,40 @@ class AssetModel {
   }
 
   /**
+   * Restore a deleted asset
+   * @param {string} assetId - Asset ID
+   * @returns {Promise<Object>} Restored asset
+   */
+  static async restore(assetId) {
+    return await ApiService.post(`/api/assets/${assetId}/restore`);
+  }
+
+  /**
+   * Get all inactive (closed/deleted) assets
+   * @returns {Promise<Array>} List of inactive assets
+   */
+  static async getAllInactive() {
+    return await ApiService.get('/api/assets?onlyInactive=true');
+  }
+
+  /**
+   * Get all assets including inactive ones
+   * @returns {Promise<Array>} List of all assets
+   */
+  static async getAllIncludingInactive() {
+    return await ApiService.get('/api/assets?includeInactive=true');
+  }
+
+  /**
+   * Get all assets including inactive ones in legacy (frontend-friendly) format
+   * This returns assets with metadata object properly structured
+   * @returns {Promise<Array>} List of all assets in legacy format
+   */
+  static async getAllIncludingInactiveLegacy() {
+    return await ApiService.get('/api/assets-legacy?includeInactive=true');
+  }
+
+  /**
    * Record a new snapshot for an asset
    * @param {string} assetId - Asset ID
    * @param {Object} snapshotData - Snapshot data
@@ -240,13 +274,14 @@ class AssetModel {
   }
 
   /**
-   * Check if asset is inactive
+   * Check if asset is inactive (closed or deleted)
    * @param {Object} asset - Asset object
    * @returns {boolean} True if asset is inactive
    */
   static isInactive(asset) {
-    return (asset.type === 'Fixed Deposit' && asset.metadata?.status === 'Closed') || 
-           asset.status === 'Deleted';
+    const status = asset.status?.toUpperCase();
+    return status === 'CLOSED' || status === 'DELETED' ||
+           (asset.type === 'Fixed Deposit' && asset.metadata?.status === 'Closed');
   }
 
   /**
@@ -255,7 +290,19 @@ class AssetModel {
    * @returns {boolean} True if asset is deleted
    */
   static isDeleted(asset) {
-    return asset.status === 'Deleted';
+    const status = asset.status?.toUpperCase();
+    return status === 'DELETED';
+  }
+
+  /**
+   * Check if asset is closed (but not deleted)
+   * @param {Object} asset - Asset object
+   * @returns {boolean} True if asset is closed
+   */
+  static isClosed(asset) {
+    const status = asset.status?.toUpperCase();
+    return status === 'CLOSED' || 
+           (asset.type === 'Fixed Deposit' && asset.metadata?.status === 'Closed');
   }
 
   /**

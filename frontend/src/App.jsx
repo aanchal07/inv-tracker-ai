@@ -31,6 +31,7 @@ import BulkImportPage from './views/pages/BulkImportPage.jsx';
 import BankAccountImportPage from './views/pages/BankAccountImportPage.jsx';
 import StockImportPage from './views/pages/StockImportPage.jsx';
 import AssetGroupsPage from './views/pages/AssetGroupsPage.jsx';
+import ArchivedAssetsPage from './views/pages/ArchivedAssetsPage.jsx';
 import ClearDataModal from './views/components/ClearDataModal.jsx';
 import Sidebar from './views/components/Sidebar.jsx';
 import AssetForm from './views/forms/AssetForm.jsx';
@@ -350,6 +351,7 @@ function App() {
         onNavigateToDashboard={() => setCurrentView('dashboard')}
         onNavigateToCapitalGains={() => setCurrentView('capital-gains')}
         onNavigateToAssetGroups={() => setCurrentView('asset-groups')}
+        onNavigateToArchivedAssets={() => setCurrentView('archived-assets')}
         onNavigateToImport={() => setCurrentView('bulk-import')}
         onNavigateToBankAccountImport={() => setCurrentView('bank-account-import')}
         onNavigateToStockImport={() => setCurrentView('stock-import')}
@@ -549,6 +551,14 @@ function App() {
             onNavigateBack={() => setCurrentView('dashboard')}
             onImportComplete={handleStockImportComplete}
             onToggleSidebar={toggleSidebar}
+          />
+        ) : currentView === 'archived-assets' ? (
+          // Archived Assets Page
+          <ArchivedAssetsPage 
+            config={config}
+            onBack={() => setCurrentView('dashboard')}
+            onToggleSidebar={toggleSidebar}
+            onRefresh={() => controller.refreshData()}
           />
         ) : (
           // Dashboard Page
@@ -809,7 +819,7 @@ const AssetDetailView = ({
 
               {/* Fixed Deposit specific calculations */}
               {asset.type === 'Fixed Deposit' && asset.metadata?.interestRate && asset.metadata?.maturityDate && (
-                <FDDetailsSection asset={asset} currency={config.currency} transactions={summary.transactions} />
+                <FDDetailsSection asset={asset} currency={config.currency} />
               )}
             </div>
           </div>
@@ -833,7 +843,6 @@ const AssetDetailView = ({
               <QuarterlyBreakdownTable 
                 asset={asset} 
                 currency={config.currency} 
-                transactions={summary.transactions} 
               />
             </div>
             
@@ -862,17 +871,16 @@ const AssetDetailView = ({
 };
 
 // Quarterly Interest Breakdown Component
-const QuarterlyBreakdownTable = ({ asset, currency, transactions }) => {
-  // Find the initial transaction to get the principal amount
-  const initialTransaction = transactions
-    .filter(tx => tx.assetId === asset.id && tx.type === 'Credit')
-    .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+const QuarterlyBreakdownTable = ({ asset, currency }) => {
+  // Get principal from FD metadata (stored in FixedDepositDetails)
+  const principal = parseFloat(asset.metadata?.principal);
+  
+  if (!principal || principal <= 0) return null;
 
-  if (!initialTransaction) return null;
-
-  const principal = initialTransaction.amount;
   const interestRate = parseFloat(asset.metadata.interestRate);
-  const startDate = new Date(asset.createdAt);
+  const startDate = asset.metadata?.startDate 
+    ? new Date(asset.metadata.startDate) 
+    : new Date(asset.createdAt);
   const maturityDate = new Date(asset.metadata.maturityDate);
 
   // Calculate quarterly interest breakdown
@@ -950,17 +958,16 @@ const QuarterlyBreakdownTable = ({ asset, currency, transactions }) => {
 };
 
 // Fixed Deposit Details Component
-const FDDetailsSection = ({ asset, currency, transactions }) => {
-  // Find the initial transaction to get the principal amount
-  const initialTransaction = transactions
-    .filter(tx => tx.assetId === asset.id && tx.type === 'Credit')
-    .sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+const FDDetailsSection = ({ asset, currency }) => {
+  // Get principal from FD metadata (stored in FixedDepositDetails)
+  const principal = parseFloat(asset.metadata?.principal);
+  
+  if (!principal || principal <= 0) return null;
 
-  if (!initialTransaction) return null;
-
-  const principal = initialTransaction.amount;
   const interestRate = parseFloat(asset.metadata.interestRate);
-  const startDate = new Date(asset.createdAt);
+  const startDate = asset.metadata?.startDate 
+    ? new Date(asset.metadata.startDate) 
+    : new Date(asset.createdAt);
   const maturityDate = new Date(asset.metadata.maturityDate);
 
   // Calculate maturity amount
