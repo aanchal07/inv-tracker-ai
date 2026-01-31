@@ -123,6 +123,11 @@ public interface AssetRepository extends JpaRepository<Asset, UUID> {
     }
 
     /**
+     * Count assets by type.
+     */
+    long countByAssetType(AssetType assetType);
+
+    /**
      * Count assets by type and status.
      */
     long countByAssetTypeAndStatus(AssetType assetType, AssetStatus status);

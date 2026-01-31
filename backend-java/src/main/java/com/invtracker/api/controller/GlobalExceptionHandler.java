@@ -10,6 +10,8 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -88,17 +90,37 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(TransactionSystemException.class)
     public ResponseEntity<Map<String, Object>> handleTransactionException(TransactionSystemException ex) {
         Throwable rootCause = ex.getRootCause();
-        
+
         // Check if root cause is ConstraintViolationException
         if (rootCause instanceof ConstraintViolationException) {
             return handleConstraintViolation((ConstraintViolationException) rootCause);
         }
-        
+
         log.error("Transaction error", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse(
             HttpStatus.INTERNAL_SERVER_ERROR.value(),
             "Transaction Error",
             rootCause != null ? rootCause.getMessage() : "A database transaction error occurred"
+        ));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
+        log.warn("File upload size exceeded: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(errorResponse(
+            HttpStatus.PAYLOAD_TOO_LARGE.value(),
+            "File Too Large",
+            "The uploaded file exceeds the maximum allowed size of 10MB"
+        ));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<Map<String, Object>> handleMultipartException(MultipartException ex) {
+        log.warn("File upload error: {}", ex.getMessage());
+        return ResponseEntity.badRequest().body(errorResponse(
+            HttpStatus.BAD_REQUEST.value(),
+            "File Upload Error",
+            "Failed to process file upload: " + ex.getMessage()
         ));
     }
 
